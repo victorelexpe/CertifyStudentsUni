@@ -10,9 +10,23 @@ CHAINCODE=certificados
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SAMPLES="$ROOT/.fabric/fabric-samples"
+READY="$ROOT/.fabric/ready"
+export COMPOSE_PROJECT_NAME=certify-fabric
 
 command -v jq >/dev/null || { echo "Falta jq (macOS: brew install jq)."; exit 1; }
 docker info >/dev/null 2>&1 || { echo "Docker no está en marcha."; exit 1; }
+
+# Si la red ya se creó, se reanuda con sus datos en lugar de crear otra.
+CONTAINERS="$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")"
+if [ -f "$READY" ] && [ -n "$CONTAINERS" ]; then
+  docker start $CONTAINERS >/dev/null
+  echo "Red Fabric en marcha, con sus datos anteriores."
+  exit 0
+fi
+# Restos de un arranque a medias.
+if [ -d "$SAMPLES/test-network/organizations/peerOrganizations" ]; then
+  bash "$ROOT/scripts/fabric-down.sh"
+fi
 
 if [ ! -d "$SAMPLES/.git" ]; then
   mkdir -p "$SAMPLES"
@@ -45,6 +59,7 @@ docker image inspect hyperledger/fabric-nodeenv:2.5 >/dev/null 2>&1 || docker pu
 cd "$SAMPLES/test-network"
 ./network.sh up createChannel -c "$CHANNEL" -i "$FABRIC_VERSION" -cai "$CA_VERSION"
 ./network.sh deployCC -c "$CHANNEL" -ccn "$CHAINCODE" -ccp "$ROOT/chaincode" -ccl javascript
+touch "$READY"
 
 echo
 echo "Fabric listo. En .env:"

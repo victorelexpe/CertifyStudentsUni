@@ -1,0 +1,9 @@
+<label for="name">Nombre</label>
+<input id="name" name="name" value="{{course.name}}" maxlength="120" required>
+<label for="description">Descripción</label>
+<textarea id="description" name="description" maxlength="300" rows="3" required>{{course.description}}</textarea>
+<label for="website">Página del curso</label>
+<input id="website" name="website" type="url" value="{{course.website}}" maxlength="300" placeholder="https://" required>
+<label for="tasks">Número de tareas</label>
+<input id="tasks" class="corto" name="tasks" type="number" min="1" max="1000" value="{{course.tasks}}" required {{#unless canEditTasks}}disabled{{/unless}}>
+{{#unless canEditTasks}}<p class="nota">No se puede cambiar porque ya hay alumnos que han terminado.</p>{{/unless}}

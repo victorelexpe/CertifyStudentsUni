@@ -1,4 +1,5 @@
 'use strict';
+const { createHash } = require('node:crypto');
 const { Router } = require('express');
 const { rateLimit } = require('express-rate-limit');
 const Certificate = require('../models/certificate');
@@ -8,13 +9,23 @@ const { renderCertificate } = require('../services/pdf');
 const { AppError } = require('../errors');
 
 const RESULTS = {
-  valid: { status: 200, style: 'success', heading: 'Certificado válido', detail: 'Los datos coinciden con la huella guardada en el registro.' },
-  revoked: { status: 200, style: 'danger', heading: 'Certificado revocado', detail: 'Se emitió, pero la universidad lo ha anulado. Ya no tiene validez.' },
-  altered: { status: 200, style: 'danger', heading: 'Certificado no fiable', detail: 'Los datos no coinciden con el registro. No debe darse por bueno.' },
-  pending: { status: 200, style: 'warning', heading: 'Certificado pendiente', detail: 'Todavía no se ha confirmado en el registro. Vuelve a probar más tarde.' },
-  'not-found': { status: 404, style: 'secondary', heading: 'Certificado no encontrado', detail: 'No hay ningún certificado con ese código. Revisa que esté completo.' },
-  unavailable: { status: 503, style: 'warning', heading: 'No se puede comprobar ahora', detail: 'El registro no responde. Esto no significa que el certificado sea falso.' },
+  valid: { status: 200, tone: 'bien', heading: 'Certificado auténtico', detail: 'Los datos del certificado coinciden con la huella que se guardó al emitirlo.' },
+  revoked: { status: 200, tone: 'mal', heading: 'Certificado revocado', detail: 'Se emitió, pero se ha anulado después. Ya no tiene validez.' },
+  altered: { status: 200, tone: 'mal', heading: 'Certificado no fiable', detail: 'Los datos no coinciden con el registro. No lo des por bueno.' },
+  pending: { status: 200, tone: 'gris', heading: 'Certificado sin registrar todavía', detail: 'La emisión no se ha confirmado todavía. Vuelve a probar más tarde.' },
+  'not-found': { status: 404, tone: 'gris', heading: 'Certificado no encontrado', detail: 'No hay ningún certificado con ese código. Comprueba que esté completo.' },
+  unavailable: { status: 503, tone: 'gris', heading: 'No se puede comprobar ahora', detail: 'El registro no responde. Esto no significa que el certificado sea falso.' },
 };
+
+const EXAMPLE = {
+  studentName: 'Ana García López',
+  courseName: 'Introducción a blockchain',
+  courseDescription: 'Redes permisionadas y contratos inteligentes.',
+  professorName: 'Carmen Ruiz',
+  completedTasks: 3,
+  issuedAt: new Date('2026-06-15T10:00:00Z'),
+};
+const exampleHash = createHash('sha256').update(EXAMPLE.studentName).digest('hex');
 
 function publicRoutes({ config, certificates }) {
   const router = Router();
@@ -22,7 +33,9 @@ function publicRoutes({ config, certificates }) {
   router.get('/', (req, res) => {
     const { user } = req.session;
     if (user) return res.redirect(user.role === 'professor' ? '/professor' : '/student');
-    return res.render('home', { title: 'Inicio', demoUsers: config.authMode === 'demo' ? demoUsers : null });
+    return res.render('home', {
+      title: 'Inicio', home: true, example: { ...EXAMPLE, hash: exampleHash }, demoUsers: config.authMode === 'demo' ? demoUsers : null,
+    });
   });
 
   router.use('/verify', rateLimit({
@@ -37,9 +50,9 @@ function publicRoutes({ config, certificates }) {
   });
 
   router.get('/verify/:id', async (req, res) => {
-    const { result, certificate } = await certificates.verify(req.params.id);
+    const { result, ...found } = await certificates.verify(req.params.id);
     res.status(RESULTS[result].status).set('X-Robots-Tag', 'noindex').render('verify', {
-      title: RESULTS[result].heading, id: req.params.id, outcome: RESULTS[result], certificate,
+      title: RESULTS[result].heading, id: req.params.id, outcome: RESULTS[result], ...found,
     });
   });
 

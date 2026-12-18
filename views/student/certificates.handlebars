@@ -1,20 +1,22 @@
-<h1>Mis certificados</h1>
-<div class="row g-4 mt-1">
-	{{#each certificates}}
-		<div class="col-md-6"><article class="panel h-100">
-			<h2 class="h5">{{courseName}}</h2>
-			<p class="text-secondary mb-2">Emitido el {{date issuedAt}}</p>
-			<p class="code">{{_id}}</p>
-			{{#if (eq status "issued")}}
-				<a class="btn btn-sm btn-primary" href="/certificates/{{_id}}/pdf">Descargar PDF</a>
-				<a class="btn btn-sm btn-outline-primary" href="/verify/{{_id}}">Página pública</a>
-			{{else if (eq status "revoked")}}
-				<p class="text-danger mb-0">Revocado el {{date revokedAt}}. Motivo: {{revocationReason}}</p>
-			{{else}}
-				<p class="mb-0">Pendiente de confirmarse en el registro.</p>
-			{{/if}}
-		</article></div>
+<div class="pagina">
+	<h1>Mis certificados</h1>
+	{{#if certificates}}
+		<div class="galeria">
+			{{#each certificates}}
+				<article>
+					{{> diploma}}
+					{{#if (eq status "issued")}}
+						<p class="acciones"><a class="boton" href="/certificates/{{_id}}/pdf">Descargar PDF</a><a class="boton segundo" href="/verify/{{_id}}">Ver página pública</a></p>
+					{{else if (eq status "revoked")}}
+						<p class="alerta">Revocado el {{date revokedAt}}. Motivo: {{revocationReason}}</p>
+					{{else}}
+						<p>Pendiente de confirmarse en el registro.</p>
+					{{/if}}
+				</article>
+			{{/each}}
+		</div>
 	{{else}}
-		<p class="text-secondary">Aquí aparecerán cuando termines un curso.</p>
-	{{/each}}
+		<p class="entrada">Aparecerán aquí cuando termines un curso y tu profesor los emita.</p>
+		<a class="boton" href="/student">Ver cursos</a>
+	{{/if}}
 </div>

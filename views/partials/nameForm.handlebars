@@ -1,0 +1,5 @@
+<form action="/student/name" method="post" class="nombre-form">
+	{{> csrf}}
+	<label for="displayName">Nombre y apellidos</label>
+	<div><input id="displayName" name="displayName" value="{{student.displayName}}" maxlength="100" required autocomplete="name"><button class="boton">Guardar</button></div>
+</form>

@@ -18,14 +18,13 @@
     "keyrock:setup": "node --env-file=.env scripts/setup-keyrock.js",
     "fabric:up": "bash scripts/fabric-up.sh",
     "fabric:down": "bash scripts/fabric-down.sh",
-    "test:fabric": "node --test test/fabric.integration.js"
+    "test:fabric": "node --test test/fabric.integration.js",
+    "fabric:stop": "bash scripts/fabric-stop.sh"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@hyperledger/fabric-gateway": "^1.13.0",
-    "bootstrap": "^5.3.9",
     "connect-mongo": "^6.0.0",
-    "dejavu-fonts-ttf": "^2.37.3",
     "express": "^5.3.0",
     "express-handlebars": "8.0.6",
     "express-rate-limit": "^8.7.6",

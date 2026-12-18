@@ -1,7 +1,4 @@
-<form action="/verify" method="get">
-	<label class="form-label" for="credential">Código de la credencial</label>
-	<div class="input-group">
-		<input class="form-control" id="credential" name="id" value="{{id}}" maxlength="100" required autocomplete="off" spellcheck="false">
-		<button class="btn btn-primary">Comprobar</button>
-	</div>
+<form class="comprobar" action="/verify" method="get">
+	<label for="credential">Código del certificado</label>
+	<div><input id="credential" name="id" value="{{id}}" maxlength="100" required autocomplete="off" spellcheck="false" placeholder="Ej.: 74751a5c-9923-4d04-…"><button>Comprobar</button></div>
 </form>

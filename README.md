@@ -4,7 +4,7 @@ Plataforma para emitir certificados de cursos universitarios y comprobar que son
 
 Nació en 2021, durante las primeras prácticas de Victor Elexpe, y se renovó por completo en 2026. La versión original se conserva en la etiqueta [`v0-2021`](https://github.com/victorelexpe/CertifyStudentsUni/tree/v0-2021). No es un servicio oficial de la Universidad Politécnica de Madrid.
 
-![Página de verificación](docs/verificacion.png)
+![Portada](docs/portada.png)
 
 ## Probarlo
 
@@ -17,13 +17,13 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001>, entra como **Carmen Ruiz** y marca la última tarea de Ana García: se emitirá su certificado. Después entra como **ana.garcia** para descargarlo y verificarlo.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
-| Vista del profesor | Certificado en PDF |
-|---|---|
-| ![Curso](docs/profesor.png) | ![Certificado](docs/certificado.png) |
+| Curso, vista del profesor | Comprobación pública | Certificado en PDF |
+|---|---|---|
+| ![Curso](docs/profesor.png) | ![Comprobación](docs/verificacion.png) | ![Certificado](docs/certificado.png) |
 
 ## Cómo funciona
 
@@ -36,10 +36,14 @@ flowchart LR
   A -->|huella y estado| F[Hyperledger Fabric]
 ```
 
-1. El profesor crea un curso y marca las tareas que completa cada alumno.
-2. Con la última tarea, la aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
+1. El profesor crea un curso y lleva el progreso de la clase en un cuaderno.
+2. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
 3. El alumno descarga un PDF con un código QR.
 4. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable o no encontrado.
+
+### El sol de la huella
+
+El escudo de la UPM lleva un sol, y una huella SHA-256 tiene 64 cifras hexadecimales. Cada certificado tiene su propio sol de 64 rayos, cuya longitud marca cada cifra. El mismo sol aparece en el PDF y en la página de verificación; si cambia un solo dato, cambia el dibujo. Es una ayuda visual: la comprobación real compara las huellas completas. El código está en [`public/sol.js`](public/sol.js).
 
 ### Decisiones de diseño
 
@@ -65,7 +69,9 @@ npm start
 
 Keyrock tarda unos segundos en arrancar la primera vez. Las cuentas son `profesora@example.com` y `alumno@example.com`, con la contraseña de `KEYROCK_TEST_PASSWORD`.
 
-Para pararlo: `docker compose stop` y `npm run fabric:down`. Este último **borra los registros de la red de pruebas**, así que los certificados anteriores dejarán de ser verificables.
+Para pararlo conservando los datos: `docker compose stop` y `npm run fabric:stop`. Para reanudarlo: `docker compose up -d` y `npm run fabric:up`.
+
+`npm run fabric:down` elimina la red y **borra sus registros**, así que los certificados anteriores dejarán de ser verificables.
 
 ## Tests
 
@@ -90,9 +96,15 @@ npm run lint
 ## Límites conocidos
 
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
-- El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de marcar la última tarea.
+- El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de emitir.
 - Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.
 - El QR usa `PUBLIC_URL`: con `localhost` solo funciona en el mismo equipo.
+
+## Imagen
+
+Los colores, las tipografías (Libre Franklin y EB Garamond, con licencia OFL) y los logotipos proceden del [Manual de Identidad Gráfica de la UPM](https://www.upm.es/gsfs/SFS21934) de noviembre de 2024. La marca pertenece a la Universidad Politécnica de Madrid, y su uso fuera de este proyecto académico requiere su autorización.
+
+Como indica el manual, Libre Franklin es la tipografía principal y se usa en toda la interfaz. EB Garamond, la secundaria, queda solo para el certificado.
 
 ## Créditos
 

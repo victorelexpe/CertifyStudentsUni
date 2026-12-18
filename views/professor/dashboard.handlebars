@@ -1,31 +1,19 @@
-<h1>{{user.username}}</h1>
-<p class="text-secondary">{{user.email}}</p>
-
-<h2 class="h4 mt-5">Mis cursos</h2>
-<div class="row g-4">
-	{{#each courses}}
-		<div class="col-md-6"><article class="panel h-100">
-			<h3 class="h5"><a href="/professor/courses/{{_id}}">{{name}}</a></h3>
-			<p>{{description}}</p>
-			<p class="text-secondary small mb-0">{{tasks}} tareas · {{students}} alumnos</p>
-		</article></div>
+<div class="pagina">
+	<div class="titular"><h1>Mis cursos</h1><a class="boton" href="/professor/courses/new">Crear curso</a></div>
+	{{#if courses}}
+		<div class="rejilla">
+			{{#each courses}}
+				<article class="panel curso">
+					<h2><a href="/professor/courses/{{_id}}">{{name}}</a></h2>
+					<p>{{description}}</p>
+					<div class="pie-panel">
+						<span>{{plural students "alumno" "alumnos"}}, {{plural tasks "tarea" "tareas"}}</span>
+						{{#if waiting}}<span class="estado">{{waiting}} por emitir</span>{{/if}}
+					</div>
+				</article>
+			{{/each}}
+		</div>
 	{{else}}
-		<p class="text-secondary">Todavía no has creado ningún curso.</p>
-	{{/each}}
+		<p class="entrada">Crea tu primer curso y los alumnos podrán matricularse.</p>
+	{{/if}}
 </div>
-
-<section class="panel narrow mt-5">
-	<h2 class="h4">Crear un curso</h2>
-	<form action="/professor/courses" method="post">
-		{{> csrf}}
-		<label class="form-label" for="name">Nombre</label>
-		<input class="form-control mb-3" id="name" name="name" maxlength="120" required>
-		<label class="form-label" for="description">Descripción</label>
-		<textarea class="form-control mb-3" id="description" name="description" maxlength="300" rows="2" required></textarea>
-		<label class="form-label" for="website">Página del curso</label>
-		<input class="form-control mb-3" id="website" name="website" type="url" maxlength="300" placeholder="https://" required>
-		<label class="form-label" for="tasks">Número de tareas</label>
-		<input class="form-control mb-3" id="tasks" name="tasks" type="number" min="1" max="1000" required>
-		<button class="btn btn-primary">Crear curso</button>
-	</form>
-</section>

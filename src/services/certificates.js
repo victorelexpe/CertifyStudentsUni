@@ -21,7 +21,16 @@ function createCertificateService({ ledger, issuerName }) {
     if (existing && existing.hash !== certificate.hash) {
       throw new Error(`La huella registrada de ${certificate._id} no coincide`);
     }
-    const tx = existing ? {} : await ledger.issue(certificate._id, certificate.hash);
+    let tx = {};
+    if (!existing) {
+      try {
+        tx = await ledger.issue(certificate._id, certificate.hash);
+      } catch (error) {
+        // Otra petición simultánea pudo registrarlo antes: si es el mismo, no hay error.
+        const entry = await ledger.read(certificate._id).catch(() => null);
+        if (entry?.hash !== certificate.hash) throw error;
+      }
+    }
     return Certificate.findOneAndUpdate(
       { _id: certificate._id, status: 'pending' },
       { status: 'issued', ...(tx.txId && { ledgerTx: tx.txId }) },
@@ -85,7 +94,10 @@ function createCertificateService({ ledger, issuerName }) {
       return { result: 'unavailable' };
     }
     if (!entry) return { result: certificate.status === 'pending' ? 'pending' : 'altered' };
-    if (entry.hash !== hashCertificate(certificate)) return { result: 'altered' };
+    const currentHash = hashCertificate(certificate);
+    if (entry.hash !== currentHash) {
+      return { result: 'altered', registeredHash: entry.hash, currentHash };
+    }
     return { result: entry.status === 'REVOKED' ? 'revoked' : 'valid', certificate };
   }
 

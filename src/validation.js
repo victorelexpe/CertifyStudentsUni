@@ -8,6 +8,15 @@ function text(value, label, max) {
   return clean;
 }
 
+/** Solo alfabetos que la tipografía del certificado sabe escribir. */
+function personName(value) {
+  const name = text(value, 'Nombre y apellidos', 100).normalize('NFC');
+  if (!/^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{M} .,'’·-]+$/u.test(name)) {
+    throw new AppError(400, 'Nombre y apellidos: usa solo letras, espacios, guiones, puntos o apóstrofos.');
+  }
+  return name;
+}
+
 function taskCount(value) {
   const number = Number(value);
   if (!Number.isInteger(number) || number < 1 || number > 1000) {
@@ -25,4 +34,4 @@ function website(value) {
   return url.href;
 }
 
-module.exports = { text, taskCount, website };
+module.exports = { text, personName, taskCount, website };

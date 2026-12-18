@@ -1,0 +1,5 @@
+<div class="pagina estrecha">
+	<p class="volver"><a href="{{#if course}}/professor/courses/{{course._id}}{{else}}/professor{{/if}}">Volver</a></p>
+	<h1>{{title}}</h1>
+	<form class="panel ficha" action="/professor/courses{{#if course}}/{{course._id}}/edit{{/if}}" method="post">{{> csrf}}{{> courseFields}}<button class="boton">{{#if course}}Guardar cambios{{else}}Crear curso{{/if}}</button></form>
+</div>

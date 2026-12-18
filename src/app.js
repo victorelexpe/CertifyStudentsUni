@@ -12,6 +12,8 @@ const { createCertificateService } = require('./services/certificates');
 const { createKeyrock } = require('./services/keyrock');
 const { formatDate } = require('./services/pdf');
 const { AppError } = require('./errors');
+const { sol } = require('../public/sol');
+const { showFlash } = require('./flash');
 const { csrf, requireRole } = require('./middleware/security');
 const { authRoutes } = require('./routes/auth');
 const { studentRoutes } = require('./routes/student');
@@ -27,7 +29,14 @@ function createApp({ config, ledger, quiet = false }) {
 
   if (config.secureCookies) app.set('trust proxy', 1);
   app.engine('handlebars', engine({
-    helpers: { date: formatDate, eq: (a, b) => a === b },
+    helpers: {
+      date: formatDate,
+      eq: (a, b) => a === b,
+      sol,
+      long: (value) => (String(value || '').length > 24 ? 'largo' : ''),
+      cells: (done, total) => (total > 12 ? [] : Array.from({ length: total }, (_, i) => i < done)),
+      plural: (count, one, many) => `${count} ${count === 1 ? one : many}`,
+    },
   }));
   app.set('view engine', 'handlebars');
   app.set('views', path.join(root, 'views'));
@@ -48,9 +57,8 @@ function createApp({ config, ledger, quiet = false }) {
     morgan.token('path', (req) => req.originalUrl.split('?')[0]);
     app.use(morgan(':method :path :status :response-time ms'));
   }
-  app.use('/vendor', express.static(path.join(root, 'node_modules/bootstrap/dist')));
   app.use(express.static(path.join(root, 'public')));
-  app.use(express.urlencoded({ extended: false, limit: '20kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '300kb', parameterLimit: 5000 }));
   app.use(session({
     name: 'certify.sid',
     secret: config.sessionSecret,
@@ -61,11 +69,14 @@ function createApp({ config, ledger, quiet = false }) {
   }));
   app.use((req, res, next) => {
     res.locals.user = req.session.user;
+    res.locals.section = req.path.startsWith('/verify') ? 'verify'
+      : req.path.startsWith('/student/certificates') ? 'certificates' : 'courses';
     res.locals.isDemo = config.authMode === 'demo';
     res.locals.isLocalLedger = ledger.kind === 'local';
     res.locals.issuerName = config.issuerName;
     next();
   });
+  app.use(showFlash);
   app.use(csrf);
 
   app.use('/', publicRoutes({ config, certificates }));

@@ -14,15 +14,24 @@ async function seed({ ledger, config }) {
     { name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' },
     { name: 'Desarrollo web', description: 'Aplicaciones web modernas con Node.js.', website: 'https://example.com/web', tasks: 4, professorId: 'demo-profesor', professorName: 'Javier Soto' },
   ]);
-  const [ana, luis] = await Student.create([
-    { _id: 'demo-ana', username: 'ana.garcia', email: 'ana.garcia@example.com', displayName: 'Ana García López' },
-    { _id: 'demo-luis', username: 'luis.martin', email: 'luis.martin@example.com', displayName: 'Luis Martín Peña' },
-  ]);
-  const [, finished] = await Enrollment.create([
-    { studentId: ana._id, courseId: security._id, completedTasks: 4 },
-    { studentId: ana._id, courseId: networks._id, completedTasks: 3 },
-    { studentId: luis._id, courseId: security._id, completedTasks: 1 },
-  ]);
+  const people = [
+    ['demo-ana', 'ana.garcia', 'Ana García López'],
+    ['demo-luis', 'luis.martin', 'Luis Martín Peña'],
+    ['demo-sara', 'sara.vidal', 'Sara Vidal Ochoa'],
+    ['demo-pablo', 'pablo.nieto', 'Pablo Nieto Sáez'],
+    ['demo-ines', 'ines.robles', 'Inés Robles Arce'],
+    ['demo-hugo', 'hugo.campos', 'Hugo Campos Gil'],
+    ['demo-marta', 'marta.leon', 'Marta León Duarte'],
+  ];
+  const students = await Student.create(people.map(([_id, username, displayName]) => ({
+    _id, username, displayName, email: `${username}@example.com`,
+  })));
+  const ana = students[0];
+  const progress = [4, 5, 5, 2, 3, 0, 4];
+  await Enrollment.create(students.map(({ _id }, index) => ({
+    studentId: _id, courseId: security._id, completedTasks: progress[index],
+  })));
+  const finished = await Enrollment.create({ studentId: ana._id, courseId: networks._id, completedTasks: 3 });
   await createCertificateService({ ledger, issuerName: config.issuerName })
     .issue({ student: ana, course: networks, enrollment: finished });
 }

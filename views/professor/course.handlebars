@@ -1,56 +1,72 @@
-<p><a href="/professor">← Mis cursos</a></p>
-<h1>{{course.name}}</h1>
-<p class="lead">{{course.description}}</p>
-<p><a href="{{course.website}}" target="_blank" rel="noopener noreferrer">Página del curso</a></p>
-
-<form action="/professor/courses/{{course._id}}/tasks" method="post" class="panel narrow my-4">
-	{{> csrf}}
-	<label class="form-label" for="tasks">Tareas para completar el curso</label>
-	<div class="input-group">
-		<input class="form-control" id="tasks" name="tasks" type="number" min="1" max="1000" value="{{course.tasks}}" required {{#unless canEditTasks}}disabled{{/unless}}>
-		<button class="btn btn-outline-primary" {{#unless canEditTasks}}disabled{{/unless}}>Cambiar</button>
+<div class="pagina">
+	<p class="volver"><a href="/professor">Todos los cursos</a></p>
+	<div class="titular">
+		<div><h1>{{course.name}}</h1><p class="entrada">{{course.description}} <a href="{{course.website}}" target="_blank" rel="noopener noreferrer">Página del curso</a></p></div>
+		<a class="boton segundo" href="/professor/courses/{{course._id}}/edit">Editar curso</a>
 	</div>
-	{{#unless canEditTasks}}<p class="form-text mb-0">No se puede cambiar porque ya hay alumnos que han terminado.</p>{{/unless}}
-</form>
 
-<h2 class="h4 mt-5">Alumnos</h2>
-{{#if rows}}
-	<div class="table-responsive"><table class="table align-middle">
-		<thead><tr><th scope="col">Alumno</th><th scope="col">Progreso</th><th scope="col">Acciones</th></tr></thead>
-		<tbody>
-			{{#each rows}}
-				<tr>
-					<td>{{student.displayName}}<br><span class="text-secondary small">{{student.email}}</span></td>
-					<td><label class="w-100">{{completedTasks}} de {{@root.course.tasks}}<progress max="100" value="{{progress}}"></progress></label></td>
-					<td>
-						{{#if certificate}}
-							<a class="btn btn-sm btn-outline-primary" href="/certificates/{{certificate._id}}/pdf">PDF</a>
-							<a class="btn btn-sm btn-outline-primary" href="/verify/{{certificate._id}}">Verificar</a>
-							<details class="mt-2">
-								<summary class="text-danger small">Revocar</summary>
-								<form action="/professor/courses/{{@root.course._id}}/certificates/{{certificate._id}}/revoke" method="post" class="mt-2">
-									{{> csrf}}
-									<label class="form-label small" for="reason-{{certificate._id}}">Motivo (lo verá el alumno)</label>
-									<input class="form-control form-control-sm mb-2" id="reason-{{certificate._id}}" name="reason" maxlength="200" required>
-									<button class="btn btn-sm btn-danger">Revocar certificado</button>
-								</form>
-							</details>
-						{{else if needsIssue}}
-							<form action="/professor/courses/{{@root.course._id}}/students/{{student._id}}/issue" method="post">
-								{{> csrf}}
-								<button class="btn btn-sm btn-primary">Emitir certificado</button>
-							</form>
-						{{else}}
-							<form action="/professor/courses/{{@root.course._id}}/students/{{student._id}}/complete-task" method="post">
-								{{> csrf}}
-								<button class="btn btn-sm btn-primary">Marcar tarea completada</button>
-							</form>
-						{{/if}}
-					</td>
-				</tr>
-			{{/each}}
-		</tbody>
-	</table></div>
-{{else}}
-	<p class="text-secondary">Todavía no hay alumnos matriculados.</p>
-{{/if}}
+	{{#if rows}}
+		<script src="/cuaderno.js" defer></script>
+		<form id="progreso" action="/professor/courses/{{course._id}}/progress" method="post">{{> csrf}}</form>
+		<form id="emitir" action="/professor/courses/{{course._id}}/issue" method="get"></form>
+		<section class="panel clase">
+			<div class="barra">
+				<p><b>{{plural rows.length "alumno" "alumnos"}}</b> {{ready}} por emitir, {{issued}} con certificado <span id="sin-guardar" role="status" hidden>Hay cambios sin guardar.</span></p>
+				<div>
+					{{#if editable}}<button class="boton segundo" form="progreso">Guardar progreso</button>{{/if}}
+					{{#if ready}}<button class="boton" form="emitir">Revisar y emitir</button>{{/if}}
+				</div>
+			</div>
+			<table>
+				<thead><tr><th scope="col">Alumno</th><th scope="col">Tareas completadas</th><th scope="col">Certificado</th></tr></thead>
+				<tbody>
+					{{#each rows}}
+						<tr>
+							<th scope="row">{{student.displayName}}<span>{{student.email}}</span></th>
+							<td>
+								{{#if certificate}}
+									{{> tramos done=completedTasks total=@root.course.tasks}}
+								{{else if pending}}
+									{{> tramos done=completedTasks total=@root.course.tasks}}
+								{{else}}
+									<input type="hidden" form="progreso" name="was_{{id}}" value="{{completedTasks}}">
+									{{#if cells}}
+										<fieldset class="celdas">
+											<legend>Tareas completadas por {{student.displayName}}</legend>
+											{{#each cells}}<label><input type="radio" form="progreso" name="done_{{../id}}" value="{{value}}" {{#if checked}}checked{{/if}}><span>{{value}}</span></label>{{/each}}
+										</fieldset>
+									{{else}}
+										<label class="contador"><input type="number" form="progreso" name="done_{{id}}" min="0" max="{{@root.course.tasks}}" value="{{completedTasks}}" required aria-label="Tareas completadas por {{student.displayName}}"> de {{@root.course.tasks}}</label>
+									{{/if}}
+								{{/if}}
+							</td>
+							<td>
+								{{#if certificate}}
+									<div class="emitido">
+										{{> sol hash=certificate.hash label="Sol de la huella"}}
+										<span><a href="/certificates/{{certificate._id}}/pdf">PDF</a> <a href="/verify/{{certificate._id}}">Página pública</a></span>
+										<details class="peligro">
+											<summary>Revocar</summary>
+											<form action="/professor/courses/{{@root.course._id}}/certificates/{{certificate._id}}/revoke" method="post">
+												{{> csrf}}
+												<label for="reason-{{certificate._id}}">Motivo (lo verá el alumno)</label>
+												<input id="reason-{{certificate._id}}" name="reason" maxlength="200" required>
+												<button class="boton rojo">Revocar certificado</button>
+											</form>
+										</details>
+									</div>
+								{{else if finished}}
+									<label class="marcar"><input type="checkbox" form="emitir" name="student" value="{{student._id}}" checked> {{#if pending}}Falta registrarlo{{else}}Listo para emitir{{/if}}</label>
+								{{else}}
+									<span class="nota">En curso</span>
+								{{/if}}
+							</td>
+						</tr>
+					{{/each}}
+				</tbody>
+			</table>
+		</section>
+	{{else}}
+		<div class="panel"><p>Todavía no hay alumnos matriculados. Aparecerán aquí cuando se apunten.</p></div>
+	{{/if}}
+</div>

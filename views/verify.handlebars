@@ -1,27 +1,45 @@
-<div class="narrow">
-	{{#if outcome}}
-		<div class="alert alert-{{outcome.style}}" role="status">
-			<h1 class="h3">{{outcome.heading}}</h1>
-			<p class="mb-0">{{outcome.detail}}</p>
-		</div>
+{{#if outcome}}
+	<section class="resultado {{outcome.tone}}" role="status">
+		<span class="senal" aria-hidden="true"></span>
+		<div><h1>{{outcome.heading}}</h1><p>{{outcome.detail}}</p></div>
+	</section>
+	<div class="pagina">
 		{{#with certificate}}
-			<dl class="panel facts">
-				<dt>Otorgado a</dt><dd>{{studentName}}</dd>
-				<dt>Curso</dt><dd>{{courseName}}</dd>
-				<dt>Descripción</dt><dd>{{courseDescription}}</dd>
-				<dt>Tareas completadas</dt><dd>{{completedTasks}}</dd>
-				<dt>Profesor</dt><dd>{{professorName}}</dd>
-				<dt>Emisor</dt><dd>{{issuer}}</dd>
-				<dt>Fecha de emisión</dt><dd>{{date issuedAt}}</dd>
-				{{#if revokedAt}}<dt>Fecha de revocación</dt><dd>{{date revokedAt}}</dd>{{/if}}
-				<dt>Huella SHA-256</dt><dd class="code">{{hash}}</dd>
-				{{#if ledgerTx}}<dt>Transacción</dt><dd class="code">{{ledgerTx}}</dd>{{/if}}
-			</dl>
+			<div class="comprobado">
+				{{> diploma}}
+				<div class="panel datos">
+					<h2>Datos del certificado</h2>
+					<dl>
+						<div><dt>Titular</dt><dd>{{studentName}}</dd></div>
+						<div><dt>Curso</dt><dd>{{courseName}}</dd></div>
+						<div><dt>Profesor</dt><dd>{{professorName}}</dd></div>
+						<div><dt>Tareas completadas</dt><dd>{{completedTasks}}</dd></div>
+						<div><dt>Emisor</dt><dd>{{issuer}}</dd></div>
+						<div><dt>Emitido</dt><dd>{{date issuedAt}}</dd></div>
+						{{#if revokedAt}}<div class="alerta"><dt>Revocado</dt><dd>{{date revokedAt}}</dd></div>{{/if}}
+					</dl>
+					<details>
+						<summary>Datos técnicos</summary>
+						<dl class="tecnicos">
+							<div><dt>Huella SHA-256</dt><dd>{{hash}}</dd></div>
+							{{#if ledgerTx}}<div><dt>Transacción en el registro</dt><dd>{{ledgerTx}}</dd></div>{{/if}}
+						</dl>
+					</details>
+				</div>
+			</div>
 		{{/with}}
-		<h2 class="h5 mt-5">Comprobar otro</h2>
-	{{else}}
-		<h1>Verificar un certificado</h1>
-		<p class="lead">Escribe el código que aparece en el PDF o escanea su QR.</p>
-	{{/if}}
-	{{> verifyForm}}
-</div>
+		{{#if registeredHash}}
+			<div class="panel comparacion">
+				<figure>{{> sol hash=registeredHash label="Sol de la huella registrada"}}<figcaption>Huella registrada al emitirlo<span>{{registeredHash}}</span></figcaption></figure>
+				<figure class="distinto">{{> sol hash=currentHash label="Sol de la huella de los datos actuales"}}<figcaption>Huella de los datos actuales<span>{{currentHash}}</span></figcaption></figure>
+			</div>
+		{{/if}}
+		<div class="panel">{{> verifyForm}}</div>
+	</div>
+{{else}}
+	<div class="pagina estrecha">
+		<h1>Comprobar un certificado</h1>
+		<p class="entrada">El código está al final de la dirección impresa en el certificado. También puedes escanear el QR.</p>
+		<div class="panel">{{> verifyForm}}</div>
+	</div>
+{{/if}}
