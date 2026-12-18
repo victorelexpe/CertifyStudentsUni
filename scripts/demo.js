@@ -6,7 +6,9 @@ const { start } = require('../src/server');
 const Student = require('../src/models/student');
 const Course = require('../src/models/course');
 const Enrollment = require('../src/models/enrollment');
+const Activity = require('../src/models/activity');
 const { createCertificateService } = require('../src/services/certificates');
+const { createCredentialService } = require('../src/services/credentials');
 
 async function seed({ ledger, config }) {
   const [security, networks] = await Course.create([
@@ -32,8 +34,18 @@ async function seed({ ledger, config }) {
     studentId: _id, courseId: security._id, completedTasks: progress[index],
   })));
   const finished = await Enrollment.create({ studentId: ana._id, courseId: networks._id, completedTasks: 3 });
-  await createCertificateService({ ledger, issuerName: config.issuerName })
-    .issue({ student: ana, course: networks, enrollment: finished });
+  const certificate = await createCertificateService({
+    ledger, issuerName: config.issuerName, credentials: createCredentialService({ config }),
+  }).issue({ student: ana, course: networks, enrollment: finished });
+  const professorName = 'Carmen Ruiz';
+  await Activity.create([
+    { courseId: networks._id, action: 'created', professorName },
+    { courseId: networks._id, action: 'enrolled', studentId: ana._id },
+    { courseId: networks._id, action: 'progress', studentId: ana._id, professorName, from: 0, to: 3 },
+    { courseId: networks._id, action: 'issued', studentId: ana._id, professorName, certificateId: certificate._id },
+    { courseId: security._id, action: 'created', professorName },
+    ...students.map(({ _id }) => ({ courseId: security._id, action: 'enrolled', studentId: _id })),
+  ], { ordered: true });
 }
 
 async function main() {

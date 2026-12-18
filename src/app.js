@@ -10,7 +10,8 @@ const mongoose = require('mongoose');
 
 const { createCertificateService } = require('./services/certificates');
 const { createKeyrock } = require('./services/keyrock');
-const { formatDate } = require('./services/pdf');
+const { createCredentialService } = require('./services/credentials');
+const { language, translate, plural, formatDate, formatDateTime } = require('./i18n');
 const { AppError } = require('./errors');
 const { sol } = require('../public/sol');
 const { showFlash } = require('./flash');
@@ -24,18 +25,24 @@ const root = path.join(__dirname, '..');
 
 function createApp({ config, ledger, quiet = false }) {
   const app = express();
-  const certificates = createCertificateService({ ledger, issuerName: config.issuerName });
+  const credentials = createCredentialService({ config });
+  const certificates = createCertificateService({ ledger, credentials, issuerName: config.issuerName });
   const keyrock = createKeyrock(config.keyrock, `${config.publicUrl}/auth/callback`);
 
   if (config.secureCookies) app.set('trust proxy', 1);
+  // Los ayudantes reciben el idioma de la petición a través de los datos raíz de la vista.
+  const langOf = (options) => options.data.root.lang;
   app.engine('handlebars', engine({
     helpers: {
-      date: formatDate,
+      t: (text, options) => translate(langOf(options), text, options.hash),
+      date: (value, options) => formatDate(value, langOf(options)),
+      iso: (value) => new Date(value).toISOString(),
+      dateTime: (value, options) => formatDateTime(value, langOf(options)),
       eq: (a, b) => a === b,
       sol,
       long: (value) => (String(value || '').length > 24 ? 'largo' : ''),
       cells: (done, total) => (total > 12 ? [] : Array.from({ length: total }, (_, i) => i < done)),
-      plural: (count, one, many) => `${count} ${count === 1 ? one : many}`,
+      plural: (count, one, many, options) => plural(langOf(options), count, one, many),
     },
   }));
   app.set('view engine', 'handlebars');
@@ -58,6 +65,7 @@ function createApp({ config, ledger, quiet = false }) {
     app.use(morgan(':method :path :status :response-time ms'));
   }
   app.use(express.static(path.join(root, 'public')));
+  app.use(language({ secure: config.secureCookies }));
   app.use(express.urlencoded({ extended: false, limit: '300kb', parameterLimit: 5000 }));
   app.use(session({
     name: 'certify.sid',
@@ -79,21 +87,21 @@ function createApp({ config, ledger, quiet = false }) {
   app.use(showFlash);
   app.use(csrf);
 
-  app.use('/', publicRoutes({ config, certificates }));
+  app.use('/', publicRoutes({ config, certificates, credentials }));
   app.use('/auth', authRoutes({ config, keyrock }));
   app.use('/student', requireRole('student'), studentRoutes());
-  app.use('/professor', requireRole('professor'), professorRoutes({ certificates }));
+  app.use('/professor', requireRole('professor'), professorRoutes({ certificates, europass: Boolean(credentials.europass) }));
 
   app.use((req, res) => {
-    res.status(404).render('error', { title: 'Página no encontrada', message: 'La página que buscas no existe.' });
+    res.status(404).render('error', { title: 'Página no encontrada', message: req.t('La página que buscas no existe.') });
   });
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     const status = error.name === 'CastError' ? 404 : error.status || 500;
     if (status === 500) console.error(error);
     const message = error instanceof AppError
-      ? error.message
-      : status === 404 ? 'No se ha encontrado lo que buscas.' : 'Ha ocurrido un error inesperado.';
+      ? req.t(error.message, error.params)
+      : req.t(status === 404 ? 'No se ha encontrado lo que buscas.' : 'Ha ocurrido un error inesperado.');
     return res.status(status).render('error', { title: 'No se ha podido completar', message });
   });
 

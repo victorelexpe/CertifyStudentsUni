@@ -1,17 +1,17 @@
 <div class="diploma{{#if (eq status "revoked")}} anulado{{/if}}"><div class="hoja">
-	<div class="banda"><p>Certificado de finalización</p><img src="/brand/escudo-blanco.svg" alt=""></div>
+	<div class="banda"><p>{{t "Certificado de finalización"}}</p><img src="/brand/escudo-blanco.svg" alt=""></div>
 	<div class="texto">
 		<img class="logo" src="/brand/upm.svg" alt="">
-		{{#if sample}}<p class="muestra">Ejemplo</p>{{/if}}
-		<p class="formula">Otorgado a</p>
-		{{#if sample}}<input id="prueba-nombre" aria-label="Nombre del certificado de ejemplo" value="{{studentName}}" maxlength="28" autocomplete="off" spellcheck="false" readonly>{{else}}<p class="quien {{long studentName}}">{{studentName}}</p>{{/if}}
-		<p class="formula">por haber completado el curso</p>
+		{{#if sample}}<p class="muestra">{{t "Ejemplo"}}</p>{{/if}}
+		<p class="formula">{{t "Otorgado a"}}</p>
+		{{#if sample}}<input id="prueba-nombre" aria-label="{{t "Nombre del certificado de ejemplo"}}" value="{{studentName}}" maxlength="28" autocomplete="off" spellcheck="false" readonly>{{else}}<p class="quien {{long studentName}}">{{studentName}}</p>{{/if}}
+		<p class="formula">{{t "por haber completado el curso"}}</p>
 		<p class="que">{{courseName}}</p>
 		<p class="detalle">{{courseDescription}}</p>
 		<dl>
-			<div><dt>Profesor</dt><dd>{{professorName}}</dd></div>
-			<div><dt>Fecha de emisión</dt><dd>{{#if issuedAt}}{{date issuedAt}}{{else}}Al emitir{{/if}}</dd></div>
+			<div><dt>{{t "Profesor"}}</dt><dd>{{professorName}}</dd></div>
+			<div><dt>{{t "Fecha de emisión"}}</dt><dd>{{#if issuedAt}}{{date issuedAt}}{{else}}{{t "Al emitir"}}{{/if}}</dd></div>
 		</dl>
-		{{#if hash}}{{> sol label="Sol de la huella de este certificado"}}{{/if}}
+		{{#if hash}}{{> sol label=(t "Sol de la huella de este certificado")}}{{/if}}
 	</div>
 </div></div>

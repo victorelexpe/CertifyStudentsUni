@@ -36,14 +36,31 @@ flowchart LR
   A -->|huella y estado| F[Hyperledger Fabric]
 ```
 
-1. El profesor crea un curso y lleva el progreso de la clase en un cuaderno.
+1. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
 2. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
-3. El alumno descarga un PDF con un código QR.
+3. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada.
 4. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable o no encontrado.
 
 ### El sol de la huella
 
 El escudo de la UPM lleva un sol, y una huella SHA-256 tiene 64 cifras hexadecimales. Cada certificado tiene su propio sol de 64 rayos, cuya longitud marca cada cifra. El mismo sol aparece en el PDF y en la página de verificación; si cambia un solo dato, cambia el dibujo. Es una ayuda visual: la comprobación real compara las huellas completas. El código está en [`public/sol.js`](public/sol.js).
+
+### Credenciales digitales
+
+- **Open Badges 3.0**, para el alumno. Es una credencial verificable del W3C firmada como JWT (RS256). Quien la reciba puede comprobar la firma con la clave pública, y saber si está revocada con una lista de estado ([Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/)) que no revela a quién pertenece cada credencial.
+- **Europass**, para el profesorado. Es un archivo con el [Modelo Europeo de Aprendizaje](https://github.com/european-commission-empl/European-Learning-Model) (ELM 3). Se descarga **sin sellar**: solo es una credencial europea oficial cuando la institución le pone su [sello electrónico eIDAS](https://europass.europa.eu/en/how-issue-european-digital-credentials-learning), que emite un prestador de confianza. Requiere indicar `ISSUER_LEGAL_ID`.
+
+La clave de firma se crea al arrancar por primera vez en `.keys/credenciales.pem`. Haz copia de seguridad: si se pierde, las credenciales ya descargadas dejan de poder comprobarse.
+
+### Importar alumnos
+
+Acepta CSV de Moodle o Excel, con coma, punto y coma o tabulador, y hasta 500 alumnos por lista. Antes de guardar muestra qué pasará con cada fila. Quien ya tiene cuenta queda matriculado; el resto se matricula solo la primera vez que entra con ese correo.
+
+### Historial e idiomas
+
+Cada curso guarda quién hizo qué y cuándo. No copia los datos del alumno, así que borrar la cuenta también los borra de ahí. El historial está en MongoDB; la prueba de que un certificado se emitió o revocó es la de Fabric.
+
+La web, los avisos y el PDF están en español e inglés. Se elige el idioma del navegador y se puede cambiar en la cabecera. Las traducciones están en [`src/i18n/en.js`](src/i18n/en.js), y un test avisa si falta alguna.
 
 ### Decisiones de diseño
 
@@ -88,7 +105,8 @@ npm run lint
 | Ruta | Contenido |
 |---|---|
 | `src/routes` | Páginas públicas, de alumnado, de profesorado y acceso |
-| `src/services` | Certificados, PDF, Keyrock y registro (Fabric o local) |
+| `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, Keyrock y registro (Fabric o local) |
+| `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |
 | `scripts` | Demo, configuración de Keyrock y red de Fabric |
@@ -98,7 +116,8 @@ npm run lint
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
 - El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de emitir.
 - Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.
-- El QR usa `PUBLIC_URL`: con `localhost` solo funciona en el mismo equipo.
+- El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.
+- Una credencial digital ya descargada sigue siendo válida aunque el alumno borre su cuenta, porque no depende de la base de datos.
 
 ## Imagen
 

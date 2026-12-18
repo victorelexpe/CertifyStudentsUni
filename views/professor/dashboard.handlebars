@@ -1,5 +1,5 @@
 <div class="pagina">
-	<div class="titular"><h1>Mis cursos</h1><a class="boton" href="/professor/courses/new">Crear curso</a></div>
+	<div class="titular"><h1>{{t "Mis cursos"}}</h1><a class="boton" href="/professor/courses/new">{{t "Crear curso"}}</a></div>
 	{{#if courses}}
 		<div class="rejilla">
 			{{#each courses}}
@@ -8,12 +8,12 @@
 					<p>{{description}}</p>
 					<div class="pie-panel">
 						<span>{{plural students "alumno" "alumnos"}}, {{plural tasks "tarea" "tareas"}}</span>
-						{{#if waiting}}<span class="estado">{{waiting}} por emitir</span>{{/if}}
+						{{#if waiting}}<span class="estado">{{t "{count} por emitir" count=waiting}}</span>{{/if}}
 					</div>
 				</article>
 			{{/each}}
 		</div>
 	{{else}}
-		<p class="entrada">Crea tu primer curso y los alumnos podrán matricularse.</p>
+		<p class="entrada">{{t "Crea tu primer curso y los alumnos podrán matricularse."}}</p>
 	{{/if}}
 </div>

@@ -27,7 +27,7 @@ const EXAMPLE = {
 };
 const exampleHash = createHash('sha256').update(EXAMPLE.studentName).digest('hex');
 
-function publicRoutes({ config, certificates }) {
+function publicRoutes({ config, certificates, credentials }) {
   const router = Router();
 
   router.get('/', (req, res) => {
@@ -56,21 +56,53 @@ function publicRoutes({ config, certificates }) {
     });
   });
 
+  // Datos públicos para que cualquier lector de credenciales compruebe la firma y la revocación.
+  router.get('/credentials/issuer', (req, res) => res.json(credentials.issuerProfile()));
+  router.get('/credentials/keys/:id', (req, res) => {
+    const key = credentials.publicKey(req.params.id);
+    if (!key) throw new AppError(404, 'La página que buscas no existe.');
+    res.json(key);
+  });
+  router.get('/credentials/status/:list', async (req, res) => {
+    const list = /^\d{1,6}$/.test(req.params.list) && await credentials.statusList(Number(req.params.list));
+    if (!list) throw new AppError(404, 'La página que buscas no existe.');
+    res.type('application/vc+jwt').send(list);
+  });
+
   // Solo el titular o el profesor del curso, y siempre con los datos del titular.
-  router.get('/certificates/:id/pdf', async (req, res) => {
+  router.use('/certificates', (req, res, next) => (req.session.user ? next() : res.redirect('/')));
+  async function inForce(req) {
     const { user } = req.session;
-    if (!user) return res.redirect('/');
     const certificate = await Certificate.findById(req.params.id).lean();
     const allowed = certificate && (user.role === 'student'
       ? certificate.studentId === user.id
       : await Course.exists({ _id: certificate.courseId, professorId: user.id }));
     if (!allowed) throw new AppError(404, 'El certificado no existe.');
     if (certificate.status !== 'issued') throw new AppError(409, 'Este certificado no está en vigor.');
+    return certificate;
+  }
+
+  router.get('/certificates/:id/pdf', async (req, res) => {
+    const certificate = await inForce(req);
     const pdf = await renderCertificate(certificate, {
       verifyUrl: `${config.publicUrl}/verify/${certificate._id}`,
       demo: config.authMode === 'demo',
+      lang: req.lang,
     });
-    return res.type('pdf').attachment(`certificado-${certificate._id}.pdf`).send(pdf);
+    res.type('pdf').attachment(`certificado-${certificate._id}.pdf`).send(pdf);
+  });
+
+  router.get('/certificates/:id/credential', async (req, res) => {
+    const certificate = await inForce(req);
+    const jwt = await credentials.openBadge(certificate);
+    res.attachment(`credencial-${certificate._id}.jwt`).type('text/plain').send(jwt);
+  });
+
+  // Sin el sello de la universidad no es oficial: lo descarga el profesor, no el alumno.
+  router.get('/certificates/:id/europass', async (req, res) => {
+    const certificate = await inForce(req);
+    if (!credentials.europass || req.session.user.role !== 'professor') throw new AppError(404, 'La página que buscas no existe.');
+    res.attachment(`europass-${certificate._id}.json`).json(credentials.europass(certificate));
   });
 
   return router;

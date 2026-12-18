@@ -3,8 +3,8 @@ const { AppError } = require('./errors');
 
 function text(value, label, max) {
   const clean = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-  if (!clean) throw new AppError(400, `${label}: campo obligatorio.`);
-  if (clean.length > max) throw new AppError(400, `${label}: máximo ${max} caracteres.`);
+  if (!clean) throw new AppError(400, '{label}: campo obligatorio.', { label });
+  if (clean.length > max) throw new AppError(400, '{label}: máximo {max} caracteres.', { label, max });
   return clean;
 }
 

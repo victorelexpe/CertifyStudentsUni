@@ -4,6 +4,8 @@ const Student = require('../models/student');
 const Course = require('../models/course');
 const Enrollment = require('../models/enrollment');
 const Certificate = require('../models/certificate');
+const Activity = require('../models/activity');
+const { enroll } = require('../services/roster');
 const { flash } = require('../flash');
 const { AppError } = require('../errors');
 const { personName } = require('../validation');
@@ -58,9 +60,8 @@ function studentRoutes() {
     }
     const course = await Course.findById(req.params.id).lean();
     if (!course) throw new AppError(404, 'El curso no existe.');
-    const key = { studentId: req.student._id, courseId: course._id };
-    await Enrollment.updateOne(key, { $setOnInsert: key }, { upsert: true });
-    flash(req, `Te has matriculado en ${course.name}.`);
+    await enroll(req.student._id, course._id);
+    flash(req, 'Te has matriculado en {course}.', { course: course.name });
     res.redirect('/student');
   });
 
@@ -71,7 +72,8 @@ function studentRoutes() {
       studentId: req.student._id, courseId: course._id, completedTasks: { $lt: course.tasks },
     });
     if (!removed) throw new AppError(409, 'No puedes darte de baja de un curso terminado.');
-    flash(req, `Te has dado de baja de ${course.name}.`);
+    await Activity.create({ courseId: course._id, action: 'left', studentId: req.student._id });
+    flash(req, 'Te has dado de baja de {course}.', { course: course.name });
     res.redirect('/student');
   });
 
@@ -84,6 +86,7 @@ function studentRoutes() {
     const studentId = req.student._id;
     await Enrollment.deleteMany({ studentId });
     await Certificate.deleteMany({ studentId });
+    await Activity.updateMany({ studentId }, { $unset: { studentId: 1 } });
     await Student.deleteOne({ _id: studentId });
     req.session.destroy((error) => (error ? next(error) : res.clearCookie('certify.sid').redirect('/')));
   });

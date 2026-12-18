@@ -53,6 +53,7 @@ summary { display: inline-flex; align-items: center; min-height: 44px; color: va
 .sesion { display: flex; align-items: center; gap: 16px; }
 .sesion button, .entrar { align-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid #ffffffa6; border-radius: 3px; background: none; color: #fff; font-weight: 600; text-decoration: none; }
 .sesion button:hover, .entrar:hover { background: #fff; color: var(--azul); }
+.idioma { align-self: center; display: inline-flex; align-items: center; min-height: 44px; color: #fff; }
 .portada .cabecera nav { justify-content: flex-end; }
 .pie { margin-top: 56px; padding: 20px var(--lado); border-top: 1px solid var(--linea); color: var(--gris); font-size: 14px; }
 .mensaje { padding: 13px var(--lado); background: #d9e8f6; color: #00305f; font-weight: 600; }
@@ -226,6 +227,14 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(-
 .emitido details[open] { flex-basis: 100%; }
 .emitido details form { padding-bottom: 12px; }
 
+.lista textarea { resize: vertical; }
+.lista input[type=file] { padding: 8px; }
+.lista input::file-selector-button { margin-right: 12px; padding: 4px 12px; border: 1px solid var(--azul); border-radius: 3px; background: #fff; color: var(--azul); font: inherit; font-weight: 600; cursor: pointer; }
+.apartado + .entrada { margin-top: 4px; }
+.entrada + .clase { margin-top: 24px; }
+.paginas { margin-top: 20px; }
+td form { margin: 0; }
+
 @media (max-width: 900px) {
 	.apertura, .acceso, .comprobado { grid-template-columns: 1fr; }
 	.acceso form { grid-template-columns: 1fr 1fr; }
@@ -233,7 +242,8 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(-
 	.apertura { padding-block: 36px 40px; }
 }
 @media (max-width: 720px) {
-	.cabecera { flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+	.cabecera { flex-wrap: wrap; gap: 0 16px; }
+	.idioma { margin-left: auto; }
 	.marca img { width: 128px; }
 	.cabecera nav { order: 3; flex-basis: 100%; margin: 0 -14px; }
 	.portada .cabecera nav { justify-content: flex-start; }

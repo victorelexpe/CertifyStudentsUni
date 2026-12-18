@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
+const { translate, formatDate } = require('../i18n');
 const { sol } = require('../../public/sol');
 
 const root = path.join(__dirname, '..', '..');
@@ -17,10 +18,6 @@ const GOLD = '#AE9B6D';
 const RED = '#E61931';
 const GREY = '#5c5b5b';
 const BLACK = '#111111';
-
-const formatDate = (date) => new Intl.DateTimeFormat('es-ES', {
-  dateStyle: 'long', timeZone: 'Europe/Madrid',
-}).format(date);
 
 /** Los logotipos oficiales son SVG formados solo por trazados: se dibujan tal cual, en vectorial. */
 function loadMark(name) {
@@ -60,11 +57,12 @@ function fitted(doc, text, { x, y, width, lines, size, min, face, color }) {
 }
 
 /** Devuelve el PDF completo en memoria, para que un fallo no deje la descarga a medias. */
-async function renderCertificate(certificate, { verifyUrl, demo }) {
+async function renderCertificate(certificate, { verifyUrl, demo, lang = 'es' }) {
+  const t = (text) => translate(lang, text);
   const qr = await QRCode.toBuffer(verifyUrl, { margin: 0, width: 400 });
   const doc = new PDFDocument({
-    size: 'A4', layout: 'landscape', margin: 0, lang: 'es',
-    info: { Title: `Certificado: ${certificate.courseName}`, Author: certificate.issuer },
+    size: 'A4', layout: 'landscape', margin: 0, lang,
+    info: { Title: `${t('Certificado')}: ${certificate.courseName}`, Author: certificate.issuer },
   });
   const chunks = [];
   const done = new Promise((resolve, reject) => {
@@ -81,17 +79,17 @@ async function renderCertificate(certificate, { verifyUrl, demo }) {
   drawMark(doc, EMBLEM, 30, height - 226, 352);
   doc.restore();
   doc.font(SERIF).fontSize(27).fillColor('#ffffff')
-    .text('Certificado de finalización', 34, 42, { width: band - 60, lineGap: -3 });
+    .text(t('Certificado de finalización'), 34, 42, { width: band - 60, lineGap: -3 });
 
   const x = band + 46;
   const column = width - x - 46;
   drawMark(doc, LOGO, width - 46 - 150, 42, 150);
 
-  doc.font(ITALIC).fontSize(17).fillColor(GREY).text('Otorgado a', x, 146);
+  doc.font(ITALIC).fontSize(17).fillColor(GREY).text(t('Otorgado a'), x, 146);
   let y = fitted(doc, certificate.studentName, {
     x: x - 1, y: 166, width: column, lines: 2, size: 46, min: 24, face: SERIF, color: BLACK,
   });
-  doc.font(ITALIC).fontSize(17).fillColor(GREY).text('por haber completado el curso', x, y + 12);
+  doc.font(ITALIC).fontSize(17).fillColor(GREY).text(t('por haber completado el curso'), x, y + 12);
   y = fitted(doc, certificate.courseName, {
     x, y: y + 35, width: column, lines: 2, size: 27, min: 17, face: SERIF, color: BLUE,
   });
@@ -105,23 +103,23 @@ async function renderCertificate(certificate, { verifyUrl, demo }) {
     doc.font(SERIF).fontSize(14).fillColor(BLACK)
       .text(String(value), left, top + 11, { width: size, height: 18, ellipsis: true });
   };
-  detail('Profesor', certificate.professorName, x, base, 170);
-  detail('Fecha de emisión', formatDate(certificate.issuedAt), x, base + 40, 170);
-  detail('Tareas completadas', certificate.completedTasks, x + 152, base + 40, 90);
+  detail(t('Profesor'), certificate.professorName, x, base, 170);
+  detail(t('Fecha de emisión'), formatDate(certificate.issuedAt, lang), x, base + 40, 170);
+  detail(t('Tareas completadas'), certificate.completedTasks, x + 152, base + 40, 90);
 
   doc.save().translate(width - 46 - 84 - 72, base + 38).scale(0.5).path(sol(certificate.hash)).fill(GOLD).restore();
   doc.image(qr, width - 46 - 84, base - 4, { width: 84 });
 
   doc.font(SANS).fontSize(7.5).fillColor(GREY)
-    .text('Escanea el código para comprobarlo. El sol se dibuja con la huella de este certificado: debe ser igual al de la página.', x, height - 59, { width: column });
+    .text(t('Escanea el código para comprobarlo. El sol se dibuja con la huella de este certificado: debe ser igual al de la página.'), x, height - 59, { width: column });
   doc.fillColor(BLUE).text(verifyUrl, x, height - 39, { width: column, link: verifyUrl, lineBreak: false });
   if (demo) {
     doc.font(SANS).fontSize(9).fillColor(RED)
-      .text('Documento de demostración, sin validez académica', x, 54, { width: 190 });
+      .text(t('Documento de demostración, sin validez académica'), x, 54, { width: 190 });
   }
 
   doc.end();
   return done;
 }
 
-module.exports = { renderCertificate, formatDate };
+module.exports = { renderCertificate };

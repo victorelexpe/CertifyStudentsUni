@@ -38,6 +38,9 @@ function loadConfig(env = process.env) {
     mongoUri: env.MONGODB_URI,
     sessionSecret: env.SESSION_SECRET,
     issuerName: env.ISSUER_NAME || 'Universidad Politécnica de Madrid',
+    // Identificador legal (NIF) de la institución: Europass lo exige. La demo usa uno ficticio.
+    issuerLegalId: env.ISSUER_LEGAL_ID || (authMode === 'demo' ? 'DEMO-0000' : ''),
+    credentialKeyFile: env.CREDENTIAL_KEY_FILE || (authMode === 'demo' ? '' : '.keys/credenciales.pem'),
     authMode,
     ledgerMode,
     keyrock: {

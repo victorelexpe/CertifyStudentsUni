@@ -1,8 +1,8 @@
 'use strict';
 
 /** Mensaje que se muestra una sola vez, en la página siguiente. */
-function flash(req, message, kind = 'ok') {
-  req.session.flash = { message, kind };
+function flash(req, message, params, kind = 'ok') {
+  req.session.flash = { message: req.t(message, params), kind };
 }
 
 function showFlash(req, res, next) {

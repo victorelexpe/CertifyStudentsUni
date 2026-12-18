@@ -119,3 +119,6 @@ dist
 
 # Red de pruebas de Fabric (se descarga con npm run fabric:up)
 .fabric/
+
+# Clave con la que se firman las credenciales digitales
+.keys/

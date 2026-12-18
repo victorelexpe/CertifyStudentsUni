@@ -14,7 +14,7 @@ function hashCertificate(c) {
   ])).digest('hex');
 }
 
-function createCertificateService({ ledger, issuerName }) {
+function createCertificateService({ ledger, credentials, issuerName }) {
   /** Registra un certificado pendiente. Se puede repetir sin riesgo si un intento falló a medias. */
   async function register(certificate) {
     const existing = await ledger.read(certificate._id);
@@ -38,7 +38,7 @@ function createCertificateService({ ledger, issuerName }) {
     );
   }
 
-  /** Emite el certificado, o reintenta el registro si quedó pendiente. */
+  /** Emite el certificado, o reintenta el registro si quedó pendiente. Devuelve null si ya estaba emitido. */
   async function issue({ student, course, enrollment }) {
     if (enrollment.completedTasks < course.tasks) {
       throw new AppError(409, 'El alumno todavía no ha completado todas las tareas.');
@@ -65,7 +65,7 @@ function createCertificateService({ ledger, issuerName }) {
         certificate = await Certificate.findOne(current);
       }
     }
-    if (certificate.status === 'pending') await register(certificate);
+    return certificate.status === 'pending' ? register(certificate) : null;
   }
 
   async function revoke(certificate, reason) {
@@ -75,6 +75,7 @@ function createCertificateService({ ledger, issuerName }) {
     // Si un intento anterior revocó en el registro pero no llegó a guardarse aquí, se completa.
     const entry = await ledger.read(certificate._id);
     if (entry?.status !== 'REVOKED') await ledger.revoke(certificate._id);
+    await credentials.revoke(certificate._id);
     await Certificate.updateOne(
       { _id: certificate._id },
       { status: 'revoked', active: false, revokedAt: new Date(), revocationReason: reason },

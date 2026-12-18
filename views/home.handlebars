@@ -1,31 +1,31 @@
 <section class="apertura">
 	<div class="accion-principal">
-		<h1>Comprueba un certificado</h1>
-		<p>Escanea el QR del documento o escribe su código. Sabrás al momento si es auténtico, está revocado o se ha alterado.</p>
+		<h1>{{t "Comprueba un certificado"}}</h1>
+		<p>{{t "Escanea el QR del documento o escribe su código. Sabrás al momento si es auténtico, está revocado o se ha alterado."}}</p>
 		{{> verifyForm}}
 	</div>
 	<figure id="prueba">
 		{{> diploma example sample=true}}
-		<figcaption><span class="senal" aria-hidden="true"></span><span id="prueba-veredicto" aria-live="polite">Coincide con el registro.</span></figcaption>
+		<figcaption><span class="senal" aria-hidden="true"></span><span id="prueba-veredicto" aria-live="polite" data-same="{{t "Coincide con el registro. Cambia una letra del nombre."}}" data-changed="{{t "Alterado: ya no coincide con el registro."}}">{{t "Coincide con el registro."}}</span></figcaption>
 	</figure>
 </section>
 
 {{#if demoUsers}}
 	<section class="acceso" id="entrar">
-		<div><h2>Prueba la plataforma</h2><p>Elige una cuenta de ejemplo. No necesitas contraseña.</p></div>
+		<div><h2>{{t "Prueba la plataforma"}}</h2><p>{{t "Elige una cuenta de ejemplo. No necesitas contraseña."}}</p></div>
 		<form action="/auth/demo" method="post">
 			{{> csrf}}
-			{{#each demoUsers}}<button name="userId" value="{{id}}"><b>{{username}}</b><span>{{#if (eq role "professor")}}Profesorado{{else}}Alumnado{{/if}}</span></button>{{/each}}
+			{{#each demoUsers}}<button name="userId" value="{{id}}"><b>{{username}}</b><span>{{#if (eq role "professor")}}{{t "Profesorado"}}{{else}}{{t "Alumnado"}}{{/if}}</span></button>{{/each}}
 		</form>
 	</section>
 {{/if}}
 
 <section class="como">
-	<h2>Cómo se protege cada certificado</h2>
+	<h2>{{t "Cómo se protege cada certificado"}}</h2>
 	<div>
-		<div><h3>Una huella por documento</h3><p>Al emitirlo se calcula una huella de 64 cifras con todos sus datos. El sol del certificado la dibuja: un rayo por cifra.</p></div>
-		<div><h3>Un registro aparte</h3><p>La huella se guarda fuera de la base de datos, sin nombres ni datos personales. No se puede editar ni borrar desde la plataforma.</p></div>
-		<div><h3>Una comprobación pública</h3><p>Al escanear el QR, la huella se calcula otra vez y se compara con la registrada. No hace falta cuenta.</p></div>
+		<div><h3>{{t "Una huella por documento"}}</h3><p>{{t "Al emitirlo se calcula una huella de 64 cifras con todos sus datos. El sol del certificado la dibuja: un rayo por cifra."}}</p></div>
+		<div><h3>{{t "Un registro aparte"}}</h3><p>{{t "La huella se guarda fuera de la base de datos, sin nombres ni datos personales. No se puede editar ni borrar desde la plataforma."}}</p></div>
+		<div><h3>{{t "Una comprobación pública"}}</h3><p>{{t "Al escanear el QR, la huella se calcula otra vez y se compara con la registrada. No hace falta cuenta."}}</p></div>
 	</div>
 </section>
 <script src="/sol.js" defer></script>

@@ -16,7 +16,7 @@
     figure.querySelector('.sol path').setAttribute('d', globalThis.sol(hash));
     const same = input.value === original;
     figure.classList.toggle('alterado', !same);
-    verdict.textContent = same ? 'Coincide con el registro. Cambia una letra del nombre.' : 'Alterado: ya no coincide con el registro.';
+    verdict.textContent = same ? verdict.dataset.same : verdict.dataset.changed;
   }
   input.readOnly = false;
   input.addEventListener('input', draw);
