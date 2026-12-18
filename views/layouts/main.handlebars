@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{title}} | upmCertificados</title>
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/vendor/css/bootstrap.min.css">
+	<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+	{{#if isDemo}}
+		<div class="demo-bar">Modo demostración: cuentas ficticias y certificados sin validez.{{#if isLocalLedger}} El registro es local, no una blockchain.{{/if}}</div>
+	{{/if}}
+	<header class="site-header">
+		<nav class="container d-flex flex-wrap align-items-center gap-3 py-3" aria-label="Principal">
+			<a class="brand me-auto" href="/">upmCertificados</a>
+			{{#if user}}
+				<a href="/">Mis cursos</a>
+				{{#if (eq user.role "student")}}<a href="/student/certificates">Mis certificados</a>{{/if}}
+			{{/if}}
+			<a href="/verify">Verificar</a>
+			{{#if user}}
+				<form action="/auth/logout" method="post">
+					{{> csrf}}
+					<button class="btn btn-sm btn-outline-secondary">Cerrar sesión</button>
+				</form>
+			{{/if}}
+		</nav>
+	</header>
+	<main class="container py-5">{{{body}}}</main>
+	<footer class="container py-4 text-secondary small">Proyecto académico de Victor Elexpe. No es un servicio oficial de la universidad.</footer>
+</body>
+</html>

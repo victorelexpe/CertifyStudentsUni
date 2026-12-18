@@ -1,6 +1,3 @@
-# Config files
-certifyStudents/onfig.js
-
 # Logs
 logs
 *.log
@@ -119,3 +116,6 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Red de pruebas de Fabric (se descarga con npm run fabric:up)
+.fabric/

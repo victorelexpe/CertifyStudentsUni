@@ -1,0 +1,62 @@
+<h1>{{#if student.displayName}}{{student.displayName}}{{else}}{{student.username}}{{/if}}</h1>
+<p class="text-secondary">{{student.email}}</p>
+
+{{#if canEditName}}
+	<form action="/student/name" method="post" class="panel narrow my-4">
+		{{> csrf}}
+		<label class="form-label" for="displayName">Nombre y apellidos para tus certificados</label>
+		<div class="input-group">
+			<input class="form-control" id="displayName" name="displayName" value="{{student.displayName}}" maxlength="100" required autocomplete="name">
+			<button class="btn btn-primary">Guardar</button>
+		</div>
+		{{#unless student.displayName}}<p class="form-text mb-0">Lo necesitas para poder matricularte.</p>{{/unless}}
+	</form>
+{{/if}}
+
+<h2 class="h4 mt-5">Mis cursos</h2>
+<div class="row g-4">
+	{{#each enrollments}}
+		<div class="col-md-6"><article class="panel h-100">
+			<h3 class="h5">{{course.name}}</h3>
+			<label class="w-100">{{completedTasks}} de {{course.tasks}} tareas ({{progress}} %)
+				<progress max="100" value="{{progress}}"></progress>
+			</label>
+			{{#if finished}}
+				<a class="btn btn-sm btn-primary mt-3" href="/student/certificates">Ver certificado</a>
+			{{else}}
+				<form action="/student/courses/{{course._id}}/leave" method="post" class="mt-3">
+					{{> csrf}}
+					<button class="btn btn-sm btn-outline-danger">Darme de baja</button>
+				</form>
+			{{/if}}
+		</article></div>
+	{{else}}
+		<p class="text-secondary">Todavía no te has matriculado en ningún curso.</p>
+	{{/each}}
+</div>
+
+<h2 class="h4 mt-5">Cursos disponibles</h2>
+<div class="row g-4">
+	{{#each available}}
+		<div class="col-md-6"><article class="panel h-100">
+			<h3 class="h5">{{name}}</h3>
+			<p>{{description}}</p>
+			<p class="text-secondary small">{{professorName}} · {{tasks}} tareas · <a href="{{website}}" target="_blank" rel="noopener noreferrer">Página del curso</a></p>
+			<form action="/student/courses/{{_id}}/enroll" method="post">
+				{{> csrf}}
+				<button class="btn btn-sm btn-outline-primary" {{#unless @root.student.displayName}}disabled{{/unless}}>Matricularme</button>
+			</form>
+		</article></div>
+	{{else}}
+		<p class="text-secondary">No hay más cursos disponibles.</p>
+	{{/each}}
+</div>
+
+<details class="mt-5 narrow">
+	<summary class="text-danger">Borrar mi cuenta</summary>
+	<form action="/student/delete" method="post" class="panel mt-3">
+		{{> csrf}}
+		<p>Se borrarán tu perfil, tus matrículas y tus certificados. Los PDF que ya hayas descargado dejarán de poder verificarse. No se puede deshacer.</p>
+		<button class="btn btn-danger">Borrar definitivamente</button>
+	</form>
+</details>

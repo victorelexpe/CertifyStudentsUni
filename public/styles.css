@@ -1,0 +1,19 @@
+:root { --brand: #0b5394; }
+body { background: #f5f7f9; color: #1d2730; min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
+a { color: var(--brand); }
+.btn-primary { --bs-btn-bg: var(--brand); --bs-btn-border-color: var(--brand); --bs-btn-hover-bg: #083f70; --bs-btn-hover-border-color: #083f70; --bs-btn-disabled-bg: var(--brand); }
+.btn-outline-primary { --bs-btn-color: var(--brand); --bs-btn-border-color: var(--brand); --bs-btn-hover-bg: var(--brand); --bs-btn-hover-border-color: var(--brand); --bs-btn-active-bg: var(--brand); --bs-btn-disabled-color: var(--brand); --bs-btn-disabled-border-color: var(--brand); }
+.site-header { background: #fff; border-bottom: 1px solid #dce2e8; }
+.site-header a { text-decoration: none; }
+.brand { font-weight: 700; font-size: 1.15rem; }
+.demo-bar { background: #fff3cd; color: #664d03; text-align: center; padding: .4rem 1rem; font-size: .875rem; }
+.panel { background: #fff; border: 1px solid #dce2e8; border-radius: .5rem; padding: 1.25rem; }
+.narrow { max-width: 42rem; }
+.steps li { margin-bottom: .6rem; }
+.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: .5rem 1rem; }
+.facts dt { color: #56606b; font-weight: 500; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+progress { display: block; width: 100%; height: .6rem; margin-top: .4rem; accent-color: #198754; }
+@media (max-width: 34rem) { .facts { grid-template-columns: 1fr; gap: .1rem; } .facts dd { margin-bottom: .7rem; } }

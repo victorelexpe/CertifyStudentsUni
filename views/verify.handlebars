@@ -1,0 +1,27 @@
+<div class="narrow">
+	{{#if outcome}}
+		<div class="alert alert-{{outcome.style}}" role="status">
+			<h1 class="h3">{{outcome.heading}}</h1>
+			<p class="mb-0">{{outcome.detail}}</p>
+		</div>
+		{{#with certificate}}
+			<dl class="panel facts">
+				<dt>Otorgado a</dt><dd>{{studentName}}</dd>
+				<dt>Curso</dt><dd>{{courseName}}</dd>
+				<dt>Descripción</dt><dd>{{courseDescription}}</dd>
+				<dt>Tareas completadas</dt><dd>{{completedTasks}}</dd>
+				<dt>Profesor</dt><dd>{{professorName}}</dd>
+				<dt>Emisor</dt><dd>{{issuer}}</dd>
+				<dt>Fecha de emisión</dt><dd>{{date issuedAt}}</dd>
+				{{#if revokedAt}}<dt>Fecha de revocación</dt><dd>{{date revokedAt}}</dd>{{/if}}
+				<dt>Huella SHA-256</dt><dd class="code">{{hash}}</dd>
+				{{#if ledgerTx}}<dt>Transacción</dt><dd class="code">{{ledgerTx}}</dd>{{/if}}
+			</dl>
+		{{/with}}
+		<h2 class="h5 mt-5">Comprobar otro</h2>
+	{{else}}
+		<h1>Verificar un certificado</h1>
+		<p class="lead">Escribe el código que aparece en el PDF o escanea su QR.</p>
+	{{/if}}
+	{{> verifyForm}}
+</div>

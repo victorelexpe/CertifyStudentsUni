@@ -1,0 +1,32 @@
+<div class="row g-5 align-items-start">
+	<div class="col-lg-7">
+		<h1 class="display-5 fw-semibold">Certificados que cualquiera puede comprobar</h1>
+		<p class="lead mt-3">Al terminar un curso, el alumno recibe un certificado en PDF. Su huella queda guardada en un registro, así que cualquier cambio posterior se detecta.</p>
+		<ol class="steps mt-4">
+			<li>El profesor crea el curso y marca las tareas completadas.</li>
+			<li>Con la última tarea, el certificado se emite solo.</li>
+			<li>Quien lo reciba escanea el código QR y ve si es auténtico.</li>
+		</ol>
+	</div>
+	<div class="col-lg-5">
+		<section class="panel">
+			<h2 class="h5">Entrar</h2>
+			{{#if demoUsers}}
+				<p class="text-secondary">Elige una cuenta de prueba.</p>
+				<form action="/auth/demo" method="post" class="d-grid gap-2">
+					{{> csrf}}
+					{{#each demoUsers}}
+						<button class="btn btn-outline-primary text-start" name="userId" value="{{id}}">{{username}} <span class="small">· {{#if (eq role "professor")}}Profesorado{{else}}Alumnado{{/if}}</span></button>
+					{{/each}}
+				</form>
+			{{else}}
+				<p class="text-secondary">Usa tu cuenta de la universidad.</p>
+				<a class="btn btn-primary" href="/auth/login">Iniciar sesión con Keyrock</a>
+			{{/if}}
+		</section>
+		<section class="panel mt-4">
+			<h2 class="h5">Comprobar un certificado</h2>
+			{{> verifyForm}}
+		</section>
+	</div>
+</div>

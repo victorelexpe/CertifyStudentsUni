@@ -1,0 +1,40 @@
+# Servicios de apoyo para desarrollo. La aplicación se ejecuta con npm start.
+name: certifystudents
+services:
+  mongo:
+    image: mongo:7
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo:/data/db"]
+
+  keyrock:
+    image: fiware/idm:8.4.0
+    platform: linux/amd64
+    depends_on:
+      keyrock-db:
+        condition: service_healthy
+    ports: ["127.0.0.1:3005:3005"]
+    environment:
+      IDM_HOST: http://localhost:3005
+      IDM_PORT: "3005"
+      IDM_DB_HOST: keyrock-db
+      IDM_DB_USER: root
+      IDM_DB_PASS: ${KEYROCK_DB_PASSWORD:?Falta en .env}
+      IDM_ADMIN_USER: admin
+      IDM_ADMIN_EMAIL: ${KEYROCK_ADMIN_EMAIL:?Falta en .env}
+      IDM_ADMIN_PASS: ${KEYROCK_ADMIN_PASSWORD:?Falta en .env}
+
+  keyrock-db:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: ${KEYROCK_DB_PASSWORD:?Falta en .env}
+      MYSQL_ROOT_HOST: "%"
+    volumes: ["keyrock-db:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 3s
+      retries: 40
+
+volumes:
+  mongo:
+  keyrock-db:

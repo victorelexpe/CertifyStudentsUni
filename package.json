@@ -1,0 +1,49 @@
+{
+  "name": "certifystudents",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Emisión y verificación de certificados de cursos universitarios con Hyperledger Fabric.",
+  "author": "Victor Elexpe (https://elexpe.dev)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "demo": "node scripts/demo.js",
+    "start": "node --env-file=.env src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "lint": "eslint .",
+    "test": "node --test test/*.test.js",
+    "test:chaincode": "npm --prefix chaincode test",
+    "keyrock:setup": "node --env-file=.env scripts/setup-keyrock.js",
+    "fabric:up": "bash scripts/fabric-up.sh",
+    "fabric:down": "bash scripts/fabric-down.sh",
+    "test:fabric": "node --test test/fabric.integration.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@hyperledger/fabric-gateway": "^1.13.0",
+    "bootstrap": "^5.3.9",
+    "connect-mongo": "^6.0.0",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "express": "^5.3.0",
+    "express-handlebars": "8.0.6",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "mongoose": "^9.13.6",
+    "morgan": "^1.12.1",
+    "pdfkit": "^0.21.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2"
+  },
+  "overrides": {
+    "glob": "^15.0.8"
+  }
+}

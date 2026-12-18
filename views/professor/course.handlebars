@@ -1,0 +1,56 @@
+<p><a href="/professor">← Mis cursos</a></p>
+<h1>{{course.name}}</h1>
+<p class="lead">{{course.description}}</p>
+<p><a href="{{course.website}}" target="_blank" rel="noopener noreferrer">Página del curso</a></p>
+
+<form action="/professor/courses/{{course._id}}/tasks" method="post" class="panel narrow my-4">
+	{{> csrf}}
+	<label class="form-label" for="tasks">Tareas para completar el curso</label>
+	<div class="input-group">
+		<input class="form-control" id="tasks" name="tasks" type="number" min="1" max="1000" value="{{course.tasks}}" required {{#unless canEditTasks}}disabled{{/unless}}>
+		<button class="btn btn-outline-primary" {{#unless canEditTasks}}disabled{{/unless}}>Cambiar</button>
+	</div>
+	{{#unless canEditTasks}}<p class="form-text mb-0">No se puede cambiar porque ya hay alumnos que han terminado.</p>{{/unless}}
+</form>
+
+<h2 class="h4 mt-5">Alumnos</h2>
+{{#if rows}}
+	<div class="table-responsive"><table class="table align-middle">
+		<thead><tr><th scope="col">Alumno</th><th scope="col">Progreso</th><th scope="col">Acciones</th></tr></thead>
+		<tbody>
+			{{#each rows}}
+				<tr>
+					<td>{{student.displayName}}<br><span class="text-secondary small">{{student.email}}</span></td>
+					<td><label class="w-100">{{completedTasks}} de {{@root.course.tasks}}<progress max="100" value="{{progress}}"></progress></label></td>
+					<td>
+						{{#if certificate}}
+							<a class="btn btn-sm btn-outline-primary" href="/certificates/{{certificate._id}}/pdf">PDF</a>
+							<a class="btn btn-sm btn-outline-primary" href="/verify/{{certificate._id}}">Verificar</a>
+							<details class="mt-2">
+								<summary class="text-danger small">Revocar</summary>
+								<form action="/professor/courses/{{@root.course._id}}/certificates/{{certificate._id}}/revoke" method="post" class="mt-2">
+									{{> csrf}}
+									<label class="form-label small" for="reason-{{certificate._id}}">Motivo (lo verá el alumno)</label>
+									<input class="form-control form-control-sm mb-2" id="reason-{{certificate._id}}" name="reason" maxlength="200" required>
+									<button class="btn btn-sm btn-danger">Revocar certificado</button>
+								</form>
+							</details>
+						{{else if needsIssue}}
+							<form action="/professor/courses/{{@root.course._id}}/students/{{student._id}}/issue" method="post">
+								{{> csrf}}
+								<button class="btn btn-sm btn-primary">Emitir certificado</button>
+							</form>
+						{{else}}
+							<form action="/professor/courses/{{@root.course._id}}/students/{{student._id}}/complete-task" method="post">
+								{{> csrf}}
+								<button class="btn btn-sm btn-primary">Marcar tarea completada</button>
+							</form>
+						{{/if}}
+					</td>
+				</tr>
+			{{/each}}
+		</tbody>
+	</table></div>
+{{else}}
+	<p class="text-secondary">Todavía no hay alumnos matriculados.</p>
+{{/if}}

@@ -1,0 +1,95 @@
+'use strict';
+const { createHash, randomBytes, randomUUID } = require('node:crypto');
+const Certificate = require('../models/certificate');
+const { AppError } = require('../errors');
+
+/**
+ * Huella SHA-256 de todo lo que afirma el certificado. El orden de los campos es fijo.
+ * La sal aleatoria impide averiguar los datos personales probando nombres contra la huella.
+ */
+function hashCertificate(c) {
+  return createHash('sha256').update(JSON.stringify([
+    'certificado-v1', c._id, c.studentName, c.courseName, c.courseDescription,
+    c.completedTasks, c.professorName, c.issuer, new Date(c.issuedAt).toISOString(), c.salt,
+  ])).digest('hex');
+}
+
+function createCertificateService({ ledger, issuerName }) {
+  /** Registra un certificado pendiente. Se puede repetir sin riesgo si un intento falló a medias. */
+  async function register(certificate) {
+    const existing = await ledger.read(certificate._id);
+    if (existing && existing.hash !== certificate.hash) {
+      throw new Error(`La huella registrada de ${certificate._id} no coincide`);
+    }
+    const tx = existing ? {} : await ledger.issue(certificate._id, certificate.hash);
+    return Certificate.findOneAndUpdate(
+      { _id: certificate._id, status: 'pending' },
+      { status: 'issued', ...(tx.txId && { ledgerTx: tx.txId }) },
+      { returnDocument: 'after' },
+    );
+  }
+
+  /** Emite el certificado, o reintenta el registro si quedó pendiente. */
+  async function issue({ student, course, enrollment }) {
+    if (enrollment.completedTasks < course.tasks) {
+      throw new AppError(409, 'El alumno todavía no ha completado todas las tareas.');
+    }
+    const current = { studentId: student._id, courseId: course._id, active: true };
+    let certificate = await Certificate.findOne(current);
+    if (!certificate) {
+      const data = {
+        ...current,
+        _id: randomUUID(),
+        studentName: student.displayName,
+        courseName: course.name,
+        courseDescription: course.description,
+        completedTasks: enrollment.completedTasks,
+        professorName: course.professorName,
+        issuer: issuerName,
+        issuedAt: new Date(),
+        salt: randomBytes(16).toString('hex'),
+      };
+      try {
+        certificate = await Certificate.create({ ...data, hash: hashCertificate(data) });
+      } catch (error) {
+        if (error.code !== 11000) throw error; // otra petición simultánea lo acaba de crear
+        certificate = await Certificate.findOne(current);
+      }
+    }
+    if (certificate.status === 'pending') await register(certificate);
+  }
+
+  async function revoke(certificate, reason) {
+    if (certificate.status !== 'issued') {
+      throw new AppError(409, 'Solo se puede revocar un certificado ya registrado.');
+    }
+    // Si un intento anterior revocó en el registro pero no llegó a guardarse aquí, se completa.
+    const entry = await ledger.read(certificate._id);
+    if (entry?.status !== 'REVOKED') await ledger.revoke(certificate._id);
+    await Certificate.updateOne(
+      { _id: certificate._id },
+      { status: 'revoked', active: false, revokedAt: new Date(), revocationReason: reason },
+    );
+  }
+
+  /** El registro es la fuente de verdad: lo que diga prevalece sobre MongoDB. */
+  async function verify(id) {
+    const certificate = await Certificate.findById(id).lean();
+    if (!certificate) return { result: 'not-found' };
+
+    let entry;
+    try {
+      entry = await ledger.read(id);
+    } catch (error) {
+      console.error('No se pudo consultar el registro:', error.message);
+      return { result: 'unavailable' };
+    }
+    if (!entry) return { result: certificate.status === 'pending' ? 'pending' : 'altered' };
+    if (entry.hash !== hashCertificate(certificate)) return { result: 'altered' };
+    return { result: entry.status === 'REVOKED' ? 'revoked' : 'valid', certificate };
+  }
+
+  return { issue, revoke, verify };
+}
+
+module.exports = { createCertificateService, hashCertificate };
