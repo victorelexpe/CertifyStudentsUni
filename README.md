@@ -17,13 +17,15 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
-| Curso, vista del profesor | Comprobación pública | Certificado en PDF |
-|---|---|---|
-| ![Curso](docs/profesor.png) | ![Comprobación](docs/verificacion.png) | ![Certificado](docs/certificado.png) |
+| Escuela, vista del responsable | Curso, vista del profesor |
+|---|---|
+| ![Escuela](docs/escuela.png) | ![Curso](docs/profesor.png) |
+| **Comprobación pública** | **Certificado en PDF** |
+| ![Comprobación](docs/verificacion.png) | ![Certificado](docs/certificado.png) |
 
 ## Cómo funciona
 
@@ -36,10 +38,26 @@ flowchart LR
   A -->|huella y estado| F[Hyperledger Fabric]
 ```
 
-1. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
-2. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
-3. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada.
-4. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable o no encontrado.
+1. El responsable de cada escuela da de alta a su profesorado y sus carreras.
+2. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
+3. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
+4. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada.
+5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable o no encontrado.
+
+### Escuelas y carreras
+
+- **Cada curso pertenece a una escuela**, que aparece en el certificado, en su huella y en las credenciales digitales. El emisor sigue siendo la universidad.
+- **El responsable** ve todos los cursos, certificados e historial de su escuela, añade o quita profesorado y puede pasar un curso a otro profesor. No cambia el progreso ni emite ni revoca en cursos de otros.
+- **El profesorado** solo ve sus cursos, y puede estar en varias escuelas. Si se le quita de una, pierde el acceso al momento; los certificados que emitió siguen siendo válidos.
+- **Las carreras** ordenan el catálogo: cada alumno ve primero los cursos de la suya, pero puede matricularse en cualquiera. Un curso puede ser de varias carreras de su escuela.
+
+Las escuelas y sus responsables solo se dan de alta desde el servidor:
+
+```bash
+npm run escuela -- ETSIINF "E.T.S. de Ingenieros Informáticos" "Nombre Apellidos" correo@example.com "Grado en Ingeniería Informática"
+```
+
+El responsable y el profesorado necesitan además el rol `Professor` en Keyrock, y entrar con el mismo correo con el que se les dio de alta. Los certificados anteriores a las escuelas se siguen comprobando igual.
 
 ### El sol de la huella
 
@@ -81,6 +99,7 @@ docker compose up -d         # MongoDB y Keyrock
 npm run keyrock:setup        # crea la aplicación, los roles y dos cuentas de prueba
                              # copia en .env las dos líneas que muestra
 npm run fabric:up            # red Fabric de pruebas y contrato
+npm run escuela -- ETSIINF "E.T.S. de Ingenieros Informáticos" "Profesora de prueba" profesora@example.com
 npm start
 ```
 
@@ -104,16 +123,17 @@ npm run lint
 
 | Ruta | Contenido |
 |---|---|
-| `src/routes` | Páginas públicas, de alumnado, de profesorado y acceso |
+| `src/routes` | Páginas públicas, de alumnado, de profesorado, de escuela y acceso |
 | `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, Keyrock y registro (Fabric o local) |
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |
-| `scripts` | Demo, configuración de Keyrock y red de Fabric |
+| `scripts` | Demo, alta de escuelas, configuración de Keyrock y red de Fabric |
 
 ## Límites conocidos
 
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
+- Las escuelas comparten una sola organización en Fabric: la separación entre ellas la aplica la plataforma, no la blockchain.
 - El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de emitir.
 - Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.
 - El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.

@@ -1,10 +1,12 @@
 'use strict';
 const { Router } = require('express');
 const Student = require('../models/student');
+const School = require('../models/school');
 const Course = require('../models/course');
 const Enrollment = require('../models/enrollment');
 const Certificate = require('../models/certificate');
 const Activity = require('../models/activity');
+const { withSchools } = require('../services/staff');
 const { enroll } = require('../services/roster');
 const { flash } = require('../flash');
 const { AppError } = require('../errors');
@@ -22,13 +24,22 @@ function studentRoutes() {
   });
 
   router.get('/', async (req, res) => {
-    const [enrollments, courses, active] = await Promise.all([
+    const [enrollments, courses, active, schools] = await Promise.all([
       Enrollment.find({ studentId: req.student._id }).populate('courseId').lean(),
       Course.find().sort('name').lean(),
       Certificate.find({ studentId: req.student._id, active: true }).lean(),
+      School.find().sort('name').lean(),
     ]);
     const certified = new Map(active.map((item) => [String(item.courseId), item]));
     const enrolled = new Set(enrollments.map(({ courseId }) => String(courseId._id)));
+    const open = await withSchools(courses.filter(({ _id }) => !enrolled.has(String(_id))));
+    // Primero los de su carrera. No limita la matrícula: hay optativas y dobles grados.
+    const { degreeId } = req.student;
+    const isMine = ({ degrees }) => Boolean(degreeId) && degrees.some(({ _id }) => _id.equals(degreeId));
+    const others = open.filter((course) => !isMine(course));
+    const withOthers = schools.filter(({ _id }) => others.some(({ school }) => school?._id.equals(_id)));
+    const filter = withOthers.find(({ _id }) => String(_id) === req.query.school);
+    const degrees = schools.flatMap((school) => school.degrees);
     res.render('student/dashboard', {
       title: 'Mis cursos',
       student: req.student,
@@ -40,7 +51,18 @@ function studentRoutes() {
         finished: completedTasks >= course.tasks,
         certificate: certified.get(String(course._id)),
       })),
-      available: courses.filter(({ _id }) => !enrolled.has(String(_id))),
+      degree: degreeId && degrees.find(({ _id }) => _id.equals(degreeId)),
+      schools: degrees.length && schools.filter((school) => school.degrees.length).map((school) => ({
+        ...school, degrees: school.degrees.map((item) => ({ ...item, selected: Boolean(degreeId) && item._id.equals(degreeId) })),
+      })),
+      groups: [
+        { heading: 'Cursos de tu carrera', courses: open.filter(isMine) },
+        {
+          heading: degreeId ? 'Otros cursos' : 'Cursos abiertos',
+          filters: withOthers.length > 1 && withOthers.map((school) => ({ ...school, selected: school === filter })),
+          courses: others.filter(({ school }) => !filter || school?._id.equals(filter._id)),
+        },
+      ].filter((group) => group.courses.length),
     });
   });
 
@@ -51,6 +73,16 @@ function studentRoutes() {
     }
     await Student.updateOne({ _id: req.student._id }, { displayName });
     flash(req, 'Nombre guardado.');
+    res.redirect('/student');
+  });
+
+  router.post('/degree', async (req, res) => {
+    const degreeId = typeof req.body.degreeId === 'string' ? req.body.degreeId : '';
+    if (degreeId && !(/^[0-9a-f]{24}$/.test(degreeId) && await School.exists({ 'degrees._id': degreeId }))) {
+      throw new AppError(404, 'La carrera no existe.');
+    }
+    await Student.updateOne({ _id: req.student._id }, degreeId ? { degreeId } : { $unset: { degreeId: 1 } });
+    flash(req, 'Carrera guardada.');
     res.redirect('/student');
   });
 

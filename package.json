@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "node --test test/*.test.js",
     "test:chaincode": "npm --prefix chaincode test",
+    "escuela": "node --env-file=.env scripts/escuela.js",
     "keyrock:setup": "node --env-file=.env scripts/setup-keyrock.js",
     "fabric:up": "bash scripts/fabric-up.sh",
     "fabric:down": "bash scripts/fabric-down.sh",

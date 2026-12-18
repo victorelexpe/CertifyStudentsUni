@@ -8,6 +8,8 @@ const CredentialStatus = require('../models/credentialStatus');
 const LIST_SIZE = 131_072; // mínimo que exige Bitstring Status List, para no señalar a nadie
 const base64url = (value) => Buffer.from(value).toString('base64url');
 const seconds = (date) => Math.floor(new Date(date).getTime() / 1000);
+/** Identificador estable de una escuela a partir de su nombre, que es lo que queda en el certificado. */
+const schoolId = (name) => `urn:certificados:escuela:${createHash('sha256').update(name).digest('hex').slice(0, 32)}`;
 /** Sin milésimas: la fecha debe coincidir con la del JWT, que va en segundos. */
 const instant = (date) => new Date(seconds(date) * 1000).toISOString().replace('.000Z', 'Z');
 
@@ -92,6 +94,9 @@ function createCredentialService({ config }) {
           name: certificate.courseName,
           description: certificate.courseDescription,
           inLanguage: 'es',
+          ...(certificate.school && {
+            creator: { id: schoolId(certificate.school), type: ['Profile'], name: certificate.school, parentOrg: issuer(certificate.issuer) },
+          }),
           criteria: { narrative: `Completar las ${certificate.completedTasks} tareas del curso, impartido por ${certificate.professorName}.` },
         },
       },
@@ -190,6 +195,18 @@ function europass(certificate, config) {
       address: { id: uid('address:1'), type: 'Address', countryCode: spain },
     },
   };
+  // El título lo avala la universidad; la escuela es la unidad que lo otorga.
+  const awardingBody = certificate.school ? {
+    id: uid('org:2'),
+    type: 'Organisation',
+    legalName: es(certificate.school),
+    location: {
+      id: uid('location:2'),
+      type: 'Location',
+      address: { id: uid('address:2'), type: 'Address', countryCode: spain },
+    },
+    subOrganizationOf: organisation,
+  } : organisation;
   return {
     credential: {
       '@context': ['https://www.w3.org/2018/credentials/v1', `${SNB}/model/context/edc-ap`],
@@ -238,7 +255,7 @@ function europass(certificate, config) {
           awardedBy: {
             id: uid('awardingProcess:1'),
             type: 'AwardingProcess',
-            awardingBody: organisation,
+            awardingBody,
             awardingDate: instant(certificate.issuedAt),
           },
         },

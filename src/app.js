@@ -10,6 +10,7 @@ const mongoose = require('mongoose');
 
 const { createCertificateService } = require('./services/certificates');
 const { createKeyrock } = require('./services/keyrock');
+const { membershipsOf } = require('./services/staff');
 const { createCredentialService } = require('./services/credentials');
 const { language, translate, plural, formatDate, formatDateTime } = require('./i18n');
 const { AppError } = require('./errors');
@@ -19,6 +20,7 @@ const { csrf, requireRole } = require('./middleware/security');
 const { authRoutes } = require('./routes/auth');
 const { studentRoutes } = require('./routes/student');
 const { professorRoutes } = require('./routes/professor');
+const { schoolRoutes } = require('./routes/school');
 const { publicRoutes } = require('./routes/public');
 
 const root = path.join(__dirname, '..');
@@ -75,9 +77,13 @@ function createApp({ config, ledger, quiet = false }) {
     store: MongoStore.create({ client: mongoose.connection.getClient(), ttl: 8 * 60 * 60 }),
     cookie: { httpOnly: true, sameSite: 'lax', secure: config.secureCookies, maxAge: 8 * 60 * 60 * 1000 },
   }));
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     res.locals.user = req.session.user;
-    res.locals.section = req.path.startsWith('/verify') ? 'verify'
+    if (req.session.user?.role === 'professor') {
+      req.memberships = await membershipsOf(req.session.user.id);
+      res.locals.isManager = req.memberships.some(({ manager }) => manager);
+    }
+    res.locals.section = req.path.startsWith('/school') ? 'school' : req.path.startsWith('/verify') ? 'verify'
       : req.path.startsWith('/student/certificates') ? 'certificates' : 'courses';
     res.locals.isDemo = config.authMode === 'demo';
     res.locals.isLocalLedger = ledger.kind === 'local';
@@ -90,7 +96,9 @@ function createApp({ config, ledger, quiet = false }) {
   app.use('/', publicRoutes({ config, certificates, credentials }));
   app.use('/auth', authRoutes({ config, keyrock }));
   app.use('/student', requireRole('student'), studentRoutes());
-  app.use('/professor', requireRole('professor'), professorRoutes({ certificates, europass: Boolean(credentials.europass) }));
+  const europass = Boolean(credentials.europass);
+  app.use('/professor', requireRole('professor'), professorRoutes({ certificates, europass }));
+  app.use('/school', requireRole('professor'), schoolRoutes({ europass }));
 
   app.use((req, res) => {
     res.status(404).render('error', { title: 'Página no encontrada', message: req.t('La página que buscas no existe.') });

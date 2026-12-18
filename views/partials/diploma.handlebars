@@ -1,5 +1,5 @@
 <div class="diploma{{#if (eq status "revoked")}} anulado{{/if}}"><div class="hoja">
-	<div class="banda"><p>{{t "Certificado de finalización"}}</p><img src="/brand/escudo-blanco.svg" alt=""></div>
+	<div class="banda"><p>{{t "Certificado de finalización"}}</p>{{#if school}}<p class="escuela">{{school}}</p>{{/if}}<img src="/brand/escudo-blanco.svg" alt=""></div>
 	<div class="texto">
 		<img class="logo" src="/brand/upm.svg" alt="">
 		{{#if sample}}<p class="muestra">{{t "Ejemplo"}}</p>{{/if}}

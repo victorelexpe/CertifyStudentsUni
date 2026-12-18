@@ -17,6 +17,14 @@ function personName(value) {
   return name;
 }
 
+const isEmail = (value) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(value) && value.length <= 200;
+
+function email(value) {
+  const clean = text(value, 'Correo', 200).toLowerCase();
+  if (!isEmail(clean)) throw new AppError(400, 'El correo no es válido.');
+  return clean;
+}
+
 function taskCount(value) {
   const number = Number(value);
   if (!Number.isInteger(number) || number < 1 || number > 1000) {
@@ -34,4 +42,4 @@ function website(value) {
   return url.href;
 }
 
-module.exports = { text, personName, taskCount, website };
+module.exports = { text, personName, isEmail, email, taskCount, website };

@@ -2,34 +2,5 @@
 	<p class="volver"><a href="/professor/courses/{{course._id}}">{{t "Volver al curso"}}</a></p>
 	<h1>{{t "Historial de actividad"}}</h1>
 	<p class="entrada">{{course.name}}. {{t "Las emisiones y revocaciones quedan además en el registro de certificados."}}</p>
-	{{#if entries}}
-		<div class="panel clase">
-			<table>
-				<thead><tr><th scope="col">{{t "Acción"}}</th><th scope="col">{{t "Alumno"}}</th><th scope="col">{{t "Hecho por"}}</th><th scope="col">{{t "Fecha"}}</th></tr></thead>
-				<tbody>
-					{{#each entries}}
-						<tr>
-							<th scope="row">{{t label}}
-								{{#if (eq action "progress")}}<span>{{t "De {from} a {to} tareas" from=from to=to}}</span>{{/if}}
-								{{#if (eq action "imported")}}<span>{{plural to "alumno pendiente de entrar" "alumnos pendientes de entrar"}}</span>{{/if}}
-								{{#with certificate}}
-									{{#if (eq ../action "revoked")}}<span>{{t "Motivo: {reason}" reason=revocationReason}}</span>{{/if}}
-									<span><a href="/verify/{{_id}}">{{t "Página pública"}}</a></span>
-								{{/with}}
-							</th>
-							<td>{{studentName}}</td>
-							<td>{{#if professorName}}{{professorName}}{{else}}{{t "El propio alumno"}}{{/if}}</td>
-							<td><time datetime="{{iso at}}">{{dateTime at}}</time></td>
-						</tr>
-					{{/each}}
-				</tbody>
-			</table>
-		</div>
-		<p class="acciones paginas">
-			{{#if newer}}<a class="boton segundo" href="?page={{newer}}">{{t "Más recientes"}}</a>{{/if}}
-			{{#if older}}<a class="boton segundo" href="?page={{older}}">{{t "Más antiguos"}}</a>{{/if}}
-		</p>
-	{{else}}
-		<div class="panel vacio"><p>{{t "Todavía no hay actividad."}}</p></div>
-	{{/if}}
+	{{> history}}
 </div>

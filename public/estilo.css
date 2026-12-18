@@ -22,9 +22,10 @@ h3 { font-size: 17px; font-weight: 700; }
 a { color: var(--azul); text-underline-offset: .18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--cian); outline-offset: 2px; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 input:not([type=radio], [type=checkbox]), textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--borde); border-radius: 3px; background: #fff; }
+select { min-height: 44px; max-width: 100%; padding: 9px 12px; border: 1px solid var(--borde); border-radius: 3px; background: #fff; text-overflow: ellipsis; }
 input:disabled { background: var(--fondo); color: var(--gris); }
 .nota { font-size: 14px; color: var(--gris); }
 .alerta, .alerta dd { color: var(--rojo); font-weight: 600; }
@@ -85,11 +86,30 @@ progress::-webkit-progress-bar { background: var(--linea); }
 progress::-webkit-progress-value { background: var(--azul); }
 progress::-moz-progress-bar { background: var(--azul); }
 
+.pestanas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 20px; border-bottom: 1px solid var(--borde); }
+.pestanas a { flex: none; display: flex; align-items: center; min-height: 46px; padding: 4px 16px 0; border-bottom: 4px solid transparent; color: var(--tinta); font-weight: 600; text-decoration: none; }
+.pestanas a:hover { background: #e2e2e2; }
+.pestanas a[aria-current] { border-color: var(--azul); color: var(--azul); }
+.pestanas a:focus-visible { outline-offset: -3px; }
+.filtro { display: flex; flex-wrap: wrap; gap: 8px; }
+.barra [role=search] { flex: 1; max-width: 760px; }
+.filtro select { flex: 0 1 auto; }
+.filtro input:not([type=radio]) { flex: 1 1 260px; width: auto; }
+.alta, .pestanas + .panel, .asignado { margin-top: 28px; }
+.campos { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-top: 14px; }
+.campos div { flex: 1 1 240px; }
+.campos label { display: block; margin-bottom: 6px; font-weight: 650; }
+.asignado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.vacia { padding: 20px 24px; color: var(--gris); }
+.titular.apartado { align-items: center; font-size: 16px; }
+.apartado h2 { font-size: 24px; }
+
 /* El certificado: misma composición que el PDF, a cualquier tamaño */
 .diploma { container-type: inline-size; box-shadow: 0 1px 2px #0003, 0 14px 34px #00000026; }
 .hoja { display: grid; grid-template-columns: 28% 72%; aspect-ratio: 297 / 210; overflow: hidden; background: #fff; color: #111; font-family: "EB Garamond", Georgia, serif; line-height: 1.08; }
 .hoja .banda { position: relative; overflow: hidden; background: var(--azul); color: #fff; }
 .hoja .banda p { padding: 14% 8% 0 14%; font-size: 3.2cqw; font-weight: 500; }
+.hoja .banda .escuela { padding-top: 5%; font: 1.5cqw/1.35 "Libre Franklin", Arial, sans-serif; }
 .hoja .banda img { position: absolute; left: 12%; bottom: 0; width: 150%; transform: translateY(43%); }
 .hoja .texto { position: relative; padding: 5cqw 5.4cqw; }
 .hoja .logo { position: absolute; right: 5.4cqw; top: 5cqw; width: 17.8cqw; }
@@ -140,7 +160,7 @@ progress::-moz-progress-bar { background: var(--azul); }
 .acceso { display: grid; grid-template-columns: 5fr 7fr; gap: 20px 64px; align-items: center; padding: 32px var(--lado); background: #fff; }
 .acceso h2, .como h2 { font-size: 24px; }
 .acceso p { color: var(--gris); }
-.acceso form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.acceso form { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .acceso button { padding: 12px 14px; border: 1px solid var(--borde); border-radius: 3px; background: #fff; text-align: left; }
 .acceso button:hover { border-color: var(--azul); background: #e4edf6; }
 .acceso b { display: block; color: var(--azul); overflow-wrap: anywhere; }
@@ -192,6 +212,9 @@ progress::-moz-progress-bar { background: var(--azul); }
 .ficha { margin-top: 24px; }
 .ficha label { display: block; margin: 18px 0 6px; font-weight: 650; }
 .ficha label:first-of-type { margin-top: 0; }
+.opciones { margin-top: 18px; border: 0; }
+.opciones legend { padding: 0; font-weight: 650; }
+.ficha .opciones label { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; font-weight: 400; }
 .ficha .corto { max-width: 120px; }
 .ficha .boton { display: flex; margin-top: 24px; }
 .clase { margin-top: 28px; padding: 0; }
@@ -207,6 +230,8 @@ tbody th { width: 30%; font-weight: 650; }
 tbody th span { display: block; color: var(--gris); font-size: 14px; font-weight: 400; overflow-wrap: anywhere; }
 tbody tr:hover { background: #f6f6f6; }
 td:last-child { width: 34%; }
+/* Con cuatro columnas o más, el ancho lo decide el contenido */
+table:has(thead th:nth-child(4)) :is(tbody th, td:last-child) { width: auto; }
 td .tramos { padding: 0; max-width: 250px; }
 .celdas { display: flex; flex-wrap: wrap; border: 0; }
 .celdas legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -248,6 +273,7 @@ td form { margin: 0; }
 	.cabecera nav { order: 3; flex-basis: 100%; margin: 0 -14px; }
 	.portada .cabecera nav { justify-content: flex-start; }
 	.cabecera nav a { min-height: 46px; padding-inline: 14px; }
+	.pestanas a { padding-inline: 12px; }
 	.sesion span { display: none; }
 	.resultado { gap: 16px; align-items: start; }
 	.resultado .senal { font-size: 28px; }

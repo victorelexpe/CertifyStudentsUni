@@ -3,6 +3,7 @@ const { randomBytes } = require('node:crypto');
 const { Router } = require('express');
 const Student = require('../models/student');
 const { acceptInvitations } = require('../services/roster');
+const { claimStaff } = require('../services/staff');
 const demoUsers = require('../demoUsers');
 const { roleOf } = require('../services/keyrock');
 const { sameText } = require('../middleware/security');
@@ -21,6 +22,8 @@ async function signIn(req, user) {
       { upsert: true },
     );
     await acceptInvitations(user);
+  } else {
+    await claimStaff(user);
   }
   await regenerate(req);
   req.session.user = user;

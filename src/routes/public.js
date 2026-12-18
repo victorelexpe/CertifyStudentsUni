@@ -3,8 +3,8 @@ const { createHash } = require('node:crypto');
 const { Router } = require('express');
 const { rateLimit } = require('express-rate-limit');
 const Certificate = require('../models/certificate');
-const Course = require('../models/course');
 const demoUsers = require('../demoUsers');
+const { canSeeCourse } = require('../services/staff');
 const { renderCertificate } = require('../services/pdf');
 const { AppError } = require('../errors');
 
@@ -19,6 +19,7 @@ const RESULTS = {
 
 const EXAMPLE = {
   studentName: 'Ana García López',
+  school: 'E.T.S. de Ingenieros Informáticos',
   courseName: 'Introducción a blockchain',
   courseDescription: 'Redes permisionadas y contratos inteligentes.',
   professorName: 'Carmen Ruiz',
@@ -32,7 +33,8 @@ function publicRoutes({ config, certificates, credentials }) {
 
   router.get('/', (req, res) => {
     const { user } = req.session;
-    if (user) return res.redirect(user.role === 'professor' ? '/professor' : '/student');
+    if (user?.role === 'student') return res.redirect('/student');
+    if (user) return res.redirect(res.locals.isManager ? '/school' : '/professor');
     return res.render('home', {
       title: 'Inicio', home: true, example: { ...EXAMPLE, hash: exampleHash }, demoUsers: config.authMode === 'demo' ? demoUsers : null,
     });
@@ -69,14 +71,14 @@ function publicRoutes({ config, certificates, credentials }) {
     res.type('application/vc+jwt').send(list);
   });
 
-  // Solo el titular o el profesor del curso, y siempre con los datos del titular.
+  // Solo el titular, el profesor del curso o el responsable de su escuela, y siempre con los datos del titular.
   router.use('/certificates', (req, res, next) => (req.session.user ? next() : res.redirect('/')));
   async function inForce(req) {
     const { user } = req.session;
     const certificate = await Certificate.findById(req.params.id).lean();
     const allowed = certificate && (user.role === 'student'
       ? certificate.studentId === user.id
-      : await Course.exists({ _id: certificate.courseId, professorId: user.id }));
+      : await canSeeCourse(user.id, certificate.courseId));
     if (!allowed) throw new AppError(404, 'El certificado no existe.');
     if (certificate.status !== 'issued') throw new AppError(409, 'Este certificado no está en vigor.');
     return certificate;

@@ -7,6 +7,8 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const { createApp } = require('../src/app');
 const { loadConfig } = require('../src/config');
 const { createLocalLedger } = require('../src/services/localLedger');
+const School = require('../src/models/school');
+const Staff = require('../src/models/staff');
 const Course = require('../src/models/course');
 const Certificate = require('../src/models/certificate');
 const Enrollment = require('../src/models/enrollment');
@@ -29,6 +31,17 @@ after(async () => {
 });
 beforeEach(async () => {
   await Promise.all(Object.values(mongoose.models).map((model) => model.deleteMany({})));
+  // Dos escuelas: Elena dirige la primera, donde están los dos profesores de la demo.
+  const [first, second] = await School.create([
+    { code: 'A', name: 'Escuela A', degrees: [{ name: 'Grado A1' }, { name: 'Grado A2' }] },
+    { code: 'B', name: 'Escuela B', degrees: [{ name: 'Grado B1' }] },
+  ], { ordered: true });
+  Object.assign(context, { first: first.toObject(), second: second.toObject() });
+  await Staff.create([
+    { schoolId: first._id, email: 'elena.vega@example.com', name: 'Elena Vega', manager: true },
+    { schoolId: first._id, email: 'carmen.ruiz@example.com', name: 'Carmen Ruiz' },
+    { schoolId: first._id, email: 'javier.soto@example.com', name: 'Javier Soto' },
+  ]);
 });
 
 const tokenIn = (html) => html.match(/name="_csrf" value="([0-9a-f]{64})"/)?.[1];
@@ -38,7 +51,7 @@ async function login(userId, target = context.app) {
   const agent = request.agent(target);
   const first = tokenIn((await agent.get('/')).text);
   await agent.post('/auth/demo').type('form').send({ userId, _csrf: first }).expect(302);
-  const csrf = tokenIn((await agent.get('/').redirects(1)).text);
+  const csrf = tokenIn((await agent.get('/').redirects(2)).text);
   assert.ok(csrf);
   return {
     get: (url) => agent.get(url),

@@ -3,11 +3,10 @@ const Student = require('../models/student');
 const Enrollment = require('../models/enrollment');
 const Invitation = require('../models/invitation');
 const Activity = require('../models/activity');
-const { personName } = require('../validation');
+const { personName, isEmail } = require('../validation');
 const { AppError } = require('../errors');
 
 const MAX_ROWS = 500;
-const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
 /** CSV con comillas según RFC 4180. Acepta coma, punto y coma (Excel en español) o tabulador. */
 function parseCsv(source) {
@@ -60,7 +59,7 @@ function readRoster(source) {
   const seen = new Set();
   return rows.map((row) => {
     const entry = { email: (row[email] || '').toLowerCase(), name: names.map((index) => row[index]).filter(Boolean).join(' ') };
-    if (!EMAIL.test(entry.email) || entry.email.length > 200) return { ...entry, problem: 'Correo no válido' };
+    if (!isEmail(entry.email)) return { ...entry, problem: 'Correo no válido' };
     if (seen.has(entry.email)) return { ...entry, problem: 'Correo repetido' };
     seen.add(entry.email);
     try {

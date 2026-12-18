@@ -192,7 +192,7 @@ test('todo lo que se muestra está traducido al inglés', () => {
   collect(code, /(?:title|heading|detail|problem|message): '([^']+)'/g);
   collect(code, /plural\(req\.lang, \w+, '([^']+)', '([^']+)'/g);
   collect(code, /text\((?:body|req\.body)\.\w+, '([^']+)'/g);
-  collect(code, /^ {2}(?:created|edited|imported|enrolled|left|progress|issued|revoked): '([^']+)'/gm);
+  collect(code, /^ {2}(?:created|edited|assigned|imported|enrolled|left|progress|issued|revoked): '([^']+)'/gm);
   used.delete('{summary}');
   assert.ok(used.size > 150);
   assert.deepEqual([...used].filter((key) => !Object.hasOwn(en, key)), []);

@@ -81,6 +81,12 @@ async function renderCertificate(certificate, { verifyUrl, demo, lang = 'es' }) 
   doc.font(SERIF).fontSize(27).fillColor('#ffffff')
     .text(t('Certificado de finalización'), 34, 42, { width: band - 60, lineGap: -3 });
 
+  if (certificate.school) {
+    fitted(doc, certificate.school, {
+      x: 34, y: doc.y + 14, width: band - 60, lines: 4, size: 12, min: 9, face: SANS, color: '#ffffff',
+    });
+  }
+
   const x = band + 46;
   const column = width - x - 46;
   drawMark(doc, LOGO, width - 46 - 150, 42, 150);

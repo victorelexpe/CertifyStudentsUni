@@ -10,7 +10,7 @@ const schema = new Schema({
   action: {
     type: String,
     required: true,
-    enum: ['created', 'edited', 'imported', 'enrolled', 'left', 'progress', 'issued', 'revoked'],
+    enum: ['created', 'edited', 'assigned', 'imported', 'enrolled', 'left', 'progress', 'issued', 'revoked'],
   },
   professorName: String, // vacío si lo hizo el propio alumno
   studentId: String,

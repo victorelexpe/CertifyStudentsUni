@@ -3,6 +3,8 @@
 const { randomBytes } = require('node:crypto');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const { start } = require('../src/server');
+const School = require('../src/models/school');
+const Staff = require('../src/models/staff');
 const Student = require('../src/models/student');
 const Course = require('../src/models/course');
 const Enrollment = require('../src/models/enrollment');
@@ -11,11 +13,27 @@ const { createCertificateService } = require('../src/services/certificates');
 const { createCredentialService } = require('../src/services/credentials');
 
 async function seed({ ledger, config }) {
-  const [security, networks] = await Course.create([
-    { name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' },
-    { name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' },
-    { name: 'Desarrollo web', description: 'Aplicaciones web modernas con Node.js.', website: 'https://example.com/web', tasks: 4, professorId: 'demo-profesor', professorName: 'Javier Soto' },
+  // Escuelas y grados reales; todas las personas son ficticias.
+  const [informatics, telecom] = await School.create([
+    { code: 'ETSIINF', name: 'E.T.S. de Ingenieros Informáticos', degrees: [{ name: 'Grado en Ingeniería Informática' }, { name: 'Grado en Ciencia de Datos e Inteligencia Artificial' }] },
+    { code: 'ETSIT', name: 'E.T.S. de Ingenieros de Telecomunicación', degrees: [{ name: 'Grado en Ingeniería Biomédica' }, { name: 'Grado en Ingeniería y Sistemas de Datos' }] },
   ]);
+  const addedBy = 'Elena Vega';
+  await Staff.create([
+    { schoolId: informatics._id, email: 'elena.vega@example.com', name: 'Elena Vega', manager: true, userId: 'demo-responsable' },
+    { schoolId: informatics._id, email: 'carmen.ruiz@example.com', name: 'Carmen Ruiz', userId: 'demo-profesora', addedBy },
+    { schoolId: informatics._id, email: 'raul.ortega@example.com', name: 'Raúl Ortega', addedBy },
+    { schoolId: telecom._id, email: 'javier.soto@example.com', name: 'Javier Soto', userId: 'demo-profesor' },
+  ]);
+  const [computing, data] = informatics.degrees;
+  const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
+  const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
+  const [security, networks] = await Course.create([
+    { ...carmen, degreeIds: [computing._id], name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5 },
+    { ...carmen, degreeIds: [computing._id, data._id], name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3 },
+    { ...carmen, degreeIds: [data._id], name: 'Visualización de datos', description: 'Gráficos claros para explicar resultados.', website: 'https://example.com/visualizacion', tasks: 4 },
+    { ...javier, degreeIds: telecom.degrees.map(({ _id }) => _id), name: 'Señales biomédicas', description: 'Adquisición y análisis de señales del cuerpo humano.', website: 'https://example.com/senales', tasks: 4 },
+  ], { ordered: true });
   const people = [
     ['demo-ana', 'ana.garcia', 'Ana García López'],
     ['demo-luis', 'luis.martin', 'Luis Martín Peña'],
@@ -26,7 +44,7 @@ async function seed({ ledger, config }) {
     ['demo-marta', 'marta.leon', 'Marta León Duarte'],
   ];
   const students = await Student.create(people.map(([_id, username, displayName]) => ({
-    _id, username, displayName, email: `${username}@example.com`,
+    _id, username, displayName, email: `${username}@example.com`, degreeId: computing._id,
   })));
   const ana = students[0];
   const progress = [4, 5, 5, 2, 3, 0, 4];
@@ -36,7 +54,7 @@ async function seed({ ledger, config }) {
   const finished = await Enrollment.create({ studentId: ana._id, courseId: networks._id, completedTasks: 3 });
   const certificate = await createCertificateService({
     ledger, issuerName: config.issuerName, credentials: createCredentialService({ config }),
-  }).issue({ student: ana, course: networks, enrollment: finished });
+  }).issue({ student: ana, course: { ...networks.toObject(), school: informatics }, enrollment: finished });
   const professorName = 'Carmen Ruiz';
   await Activity.create([
     { courseId: networks._id, action: 'created', professorName },

@@ -10,6 +10,19 @@
 		<div class="panel destacado"><h2>{{t "Escribe tu nombre para empezar"}}</h2><p>{{t "Aparecerá tal cual en tus certificados. Lo necesitas para matricularte."}}</p>{{> nameForm}}</div>
 	{{/if}}
 
+	{{#if schools}}
+		<div class="identidad">
+			<p>{{#if degree}}{{t "Tu carrera"}}: <b>{{degree.name}}</b>.{{else}}{{t "Indica tu carrera para ver primero sus cursos."}}{{/if}}</p>
+			<details><summary>{{#if degree}}{{t "Cambiar"}}{{else}}{{t "Elegir carrera"}}{{/if}}</summary>
+				<form class="filtro" action="/student/degree" method="post">
+					{{> csrf}}
+					<select name="degreeId" aria-label="{{t "Carrera"}}"><option value="">{{t "Ninguna"}}</option>{{#each schools}}<optgroup label="{{name}}">{{#each degrees}}<option value="{{_id}}"{{#if selected}} selected{{/if}}>{{name}}</option>{{/each}}</optgroup>{{/each}}</select>
+					<button class="boton">{{t "Guardar"}}</button>
+				</form>
+			</details>
+		</div>
+	{{/if}}
+
 	{{#if enrollments}}
 		<div class="rejilla">
 			{{#each enrollments}}
@@ -32,12 +45,21 @@
 		</div>
 	{{/if}}
 
-	{{#if available}}
-		<h2 class="apartado">{{t "Cursos abiertos"}}</h2>
+	{{#each groups}}
+		<div class="titular apartado">
+			<h2>{{t heading}}</h2>
+			{{#if filters}}
+				<form class="filtro" method="get">
+					<select name="school" aria-label="{{t "Escuela"}}"><option value="">{{t "Todas las escuelas"}}</option>{{#each filters}}<option value="{{_id}}"{{#if selected}} selected{{/if}}>{{name}}</option>{{/each}}</select>
+					<button class="boton segundo">{{t "Filtrar"}}</button>
+				</form>
+			{{/if}}
+		</div>
 		<div class="rejilla">
-			{{#each available}}
+			{{#each courses}}
 				<article class="panel curso">
 					<h2>{{name}}</h2>
+					{{#if school}}<p class="nota">{{school.name}}</p>{{/if}}
 					<p>{{description}}</p>
 					<p>{{professorName}}. <a href="{{website}}" target="_blank" rel="noopener noreferrer">{{t "Página del curso"}}</a></p>
 					<div class="pie-panel">
@@ -47,9 +69,9 @@
 				</article>
 			{{/each}}
 		</div>
-	{{else unless enrollments}}
-		<p class="entrada">{{t "Todavía no hay cursos abiertos."}}</p>
-	{{/if}}
+	{{else}}
+		{{#unless enrollments}}<p class="entrada">{{t "Todavía no hay cursos abiertos."}}</p>{{/unless}}
+	{{/each}}
 
 	<details class="peligro cuenta">
 		<summary>{{t "Borrar mi cuenta"}}</summary>

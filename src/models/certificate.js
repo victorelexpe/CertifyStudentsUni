@@ -12,6 +12,7 @@ const schema = new Schema({
   courseDescription: { type: String, required: true },
   completedTasks: { type: Number, required: true },
   professorName: { type: String, required: true },
+  school: String, // los anteriores a las escuelas no la tienen
   issuer: { type: String, required: true },
   issuedAt: { type: Date, required: true },
   salt: { type: String, required: true },

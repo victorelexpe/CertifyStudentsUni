@@ -17,7 +17,8 @@
 		<a class="marca" href="/"><img src="/brand/upm-blanco.svg" alt="{{t "Universidad Politécnica de Madrid. Certificados, inicio"}}" width="150" height="59"></a>
 		<nav aria-label="{{t "Principal"}}">
 			{{#if user}}
-				<a href="/"{{#if (eq section "courses")}} aria-current="page"{{/if}}>{{t "Cursos"}}</a>
+				{{#if isManager}}<a href="/school"{{#if (eq section "school")}} aria-current="page"{{/if}}>{{t "Escuela"}}</a>{{/if}}
+				<a href="/{{user.role}}"{{#if (eq section "courses")}} aria-current="page"{{/if}}>{{#if isManager}}{{t "Mis cursos"}}{{else}}{{t "Cursos"}}{{/if}}</a>
 				{{#if (eq user.role "student")}}<a href="/student/certificates"{{#if (eq section "certificates")}} aria-current="page"{{/if}}>{{t "Certificados"}}</a>{{/if}}
 			{{/if}}
 			{{#unless home}}<a href="/verify"{{#if (eq section "verify")}} aria-current="page"{{/if}}>{{t "Comprobar"}}</a>{{/unless}}

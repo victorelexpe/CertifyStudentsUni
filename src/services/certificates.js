@@ -6,11 +6,13 @@ const { AppError } = require('../errors');
 /**
  * Huella SHA-256 de todo lo que afirma el certificado. El orden de los campos es fijo.
  * La sal aleatoria impide averiguar los datos personales probando nombres contra la huella.
+ * La versión 2 añade la escuela; los certificados sin ella conservan su huella de siempre.
  */
 function hashCertificate(c) {
   return createHash('sha256').update(JSON.stringify([
-    'certificado-v1', c._id, c.studentName, c.courseName, c.courseDescription,
+    c.school ? 'certificado-v2' : 'certificado-v1', c._id, c.studentName, c.courseName, c.courseDescription,
     c.completedTasks, c.professorName, c.issuer, new Date(c.issuedAt).toISOString(), c.salt,
+    ...(c.school ? [c.school] : []),
   ])).digest('hex');
 }
 
@@ -54,6 +56,7 @@ function createCertificateService({ ledger, credentials, issuerName }) {
         courseDescription: course.description,
         completedTasks: enrollment.completedTasks,
         professorName: course.professorName,
+        ...(course.school && { school: course.school.name }),
         issuer: issuerName,
         issuedAt: new Date(),
         salt: randomBytes(16).toString('hex'),

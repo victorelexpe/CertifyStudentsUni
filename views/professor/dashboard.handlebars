@@ -1,11 +1,13 @@
 <div class="pagina">
-	<div class="titular"><h1>{{t "Mis cursos"}}</h1><a class="boton" href="/professor/courses/new">{{t "Crear curso"}}</a></div>
+	<div class="titular"><h1>{{t "Mis cursos"}}</h1>{{#if canCreate}}<a class="boton" href="/professor/courses/new">{{t "Crear curso"}}</a>{{/if}}</div>
+	{{#unless canCreate}}<div class="panel destacado"><p>{{t "Tu cuenta no está en ninguna escuela. Pide a su responsable que te añada."}}</p></div>{{/unless}}
 	{{#if courses}}
 		<div class="rejilla">
 			{{#each courses}}
 				<article class="panel curso">
 					<h2><a href="/professor/courses/{{_id}}">{{name}}</a></h2>
 					<p>{{description}}</p>
+					{{#if @root.severalSchools}}<p class="nota">{{school.name}}</p>{{/if}}
 					<div class="pie-panel">
 						<span>{{plural students "alumno" "alumnos"}}, {{plural tasks "tarea" "tareas"}}</span>
 						{{#if waiting}}<span class="estado">{{t "{count} por emitir" count=waiting}}</span>{{/if}}
@@ -13,7 +15,7 @@
 				</article>
 			{{/each}}
 		</div>
-	{{else}}
+	{{else if canCreate}}
 		<p class="entrada">{{t "Crea tu primer curso y los alumnos podrán matricularse."}}</p>
 	{{/if}}
 </div>

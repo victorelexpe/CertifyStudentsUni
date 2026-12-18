@@ -15,7 +15,7 @@
 		<div><h2>{{t "Prueba la plataforma"}}</h2><p>{{t "Elige una cuenta de ejemplo. No necesitas contraseña."}}</p></div>
 		<form action="/auth/demo" method="post">
 			{{> csrf}}
-			{{#each demoUsers}}<button name="userId" value="{{id}}"><b>{{username}}</b><span>{{#if (eq role "professor")}}{{t "Profesorado"}}{{else}}{{t "Alumnado"}}{{/if}}</span></button>{{/each}}
+			{{#each demoUsers}}<button name="userId" value="{{id}}"><b>{{username}}</b><span>{{#if manager}}{{t "Responsable"}}{{else if (eq role "professor")}}{{t "Profesorado"}}{{else}}{{t "Alumnado"}}{{/if}}</span></button>{{/each}}
 		</form>
 	</section>
 {{/if}}
