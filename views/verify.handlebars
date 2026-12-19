@@ -11,10 +11,14 @@
 					<h2>{{t "Datos del certificado"}}</h2>
 					<dl>
 						<div><dt>{{t "Titular"}}</dt><dd>{{studentName}}</dd></div>
-						<div><dt>{{t "Curso"}}</dt><dd>{{courseName}}</dd></div>
+						<div><dt>{{#if parts}}{{t "Programa"}}{{else}}{{t "Curso"}}{{/if}}</dt><dd>{{courseName}}</dd></div>
 						{{#if school}}<div><dt>{{t "Escuela"}}</dt><dd>{{school}}</dd></div>{{/if}}
-						<div><dt>{{t "Profesor"}}</dt><dd>{{professorName}}</dd></div>
-						<div><dt>{{t "Tareas completadas"}}</dt><dd>{{completedTasks}}</dd></div>
+						<div><dt>{{#if parts}}{{t "Responsable"}}{{else}}{{t "Profesor"}}{{/if}}</dt><dd>{{professorName}}</dd></div>
+						{{#if parts}}
+							<div><dt>{{t "Cursos"}}</dt><dd><ul class="partes">{{#each parts}}<li><a href="/verify/{{certificateId}}">{{courseName}}</a>{{#if result}}{{#unless (eq result "valid")}} <span class="alerta">{{#if (eq result "revoked")}}{{t "Revocado"}}{{else}}{{t "No fiable"}}{{/if}}</span>{{/unless}}{{/if}}</li>{{/each}}</ul></dd></div>
+						{{else}}
+							<div><dt>{{t "Tareas completadas"}}</dt><dd>{{completedTasks}}</dd></div>
+						{{/if}}
 						<div><dt>{{t "Emisor"}}</dt><dd>{{issuer}}</dd></div>
 						<div><dt>{{t "Emitido"}}</dt><dd>{{date issuedAt}}</dd></div>
 						{{#if revokedAt}}<div class="alerta"><dt>{{t "Revocado"}}</dt><dd>{{date revokedAt}}</dd></div>{{/if}}

@@ -5,10 +5,12 @@ const Staff = require('../models/staff');
 const Student = require('../models/student');
 const Course = require('../models/course');
 const Enrollment = require('../models/enrollment');
+const Program = require('../models/program');
 const Certificate = require('../models/certificate');
 const Activity = require('../models/activity');
 const { inSchool, withSchools } = require('../services/staff');
 const { history, pageOf, paginate, PAGE } = require('../services/history');
+const { programRoutes } = require('./programs');
 const { flash } = require('../flash');
 const { AppError } = require('../errors');
 const { text, personName, email } = require('../validation');
@@ -19,8 +21,8 @@ const VOWELS = { a: '[aáàäâ]', e: '[eéèëê]', i: '[iíìïî]', o: '[oó�
 const loose = (value) => new RegExp(value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[aeioun]/g, (letter) => VOWELS[letter]), 'i');
 
-/** Zona del responsable: ve todo lo de su escuela, pero no emite ni revoca. */
-function schoolRoutes({ europass }) {
+/** Zona del responsable: ve todo lo de su escuela y certifica programas, pero no cursos de otros. */
+function schoolRoutes({ certificates, europass }) {
   const router = Router();
 
   router.get('/', (req, res) => {
@@ -44,12 +46,15 @@ function schoolRoutes({ europass }) {
     next();
   });
 
+  router.use('/:schoolId/programs', programRoutes({ certificates, europass }));
+
+  const programsOf = (school) => Program.find({ schoolId: school._id }).sort('name').lean();
   const coursesOf = (school) => Course.find({ schoolId: school._id }).sort('name').lean();
 
   router.get('/:schoolId', async (req, res) => {
     const courses = await withSchools(await coursesOf(req.school));
     const ids = { courseId: { $in: courses.map(({ _id }) => _id) } };
-    const [enrollments, certificates] = await Promise.all([
+    const [enrollments, inForce] = await Promise.all([
       Enrollment.find(ids).lean(),
       Certificate.find({ ...ids, status: 'issued' }).lean(),
     ]);
@@ -61,23 +66,23 @@ function schoolRoutes({ europass }) {
       degree,
       degrees: req.school.degrees.map((item) => ({ ...item, selected: item === degree })),
       students: new Set(enrollments.map(({ studentId }) => studentId)).size,
-      issued: certificates.length,
+      issued: inForce.length,
       total: courses.length,
       courses: courses
         .filter(({ degrees }) => !degree || degrees.some(({ _id }) => _id.equals(degree._id)))
-        .map((course) => ({ ...course, students: of(enrollments, course), issued: of(certificates, course) })),
+        .map((course) => ({ ...course, students: of(enrollments, course), issued: of(inForce, course) })),
     });
   });
 
   router.get('/:schoolId/courses/:courseId', async (req, res) => {
     const { course } = req;
-    const [[detail], enrollments, certificates, staff] = await Promise.all([
+    const [[detail], enrollments, active, staff] = await Promise.all([
       withSchools([course]),
       Enrollment.find({ courseId: course._id }).populate('studentId').lean(),
       Certificate.find({ courseId: course._id, active: true }).lean(),
       Staff.find({ schoolId: req.school._id, userId: { $ne: null } }).sort('name').lean(),
     ]);
-    const byStudent = new Map(certificates.map((certificate) => [certificate.studentId, certificate]));
+    const byStudent = new Map(active.map((certificate) => [certificate.studentId, certificate]));
     res.render('school/course', {
       title: course.name,
       tab: 'courses',
@@ -160,7 +165,9 @@ function schoolRoutes({ europass }) {
   router.post('/:schoolId/degrees/:id/delete', async (req, res) => {
     const degree = req.school.degrees.find(({ _id }) => String(_id) === req.params.id);
     if (!degree) throw new AppError(404, 'La carrera no existe.');
-    if (await Course.exists({ degreeIds: degree._id })) throw new AppError(409, 'No se puede quitar: hay cursos de esa carrera.');
+    if (await Course.exists({ degreeIds: degree._id }) || await Program.exists({ degreeId: degree._id })) {
+      throw new AppError(409, 'No se puede quitar: hay cursos o programas de esa carrera.');
+    }
     await School.updateOne({ _id: req.school._id }, { $pull: { degrees: { _id: degree._id } } });
     await Student.updateMany({ degreeId: degree._id }, { $unset: { degreeId: 1 } });
     flash(req, 'Carrera quitada.');
@@ -171,10 +178,10 @@ function schoolRoutes({ europass }) {
     const page = pageOf(req);
     const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     const status = STATES.includes(req.query.status) ? req.query.status : '';
-    const courses = await coursesOf(req.school);
+    const [courses, programs] = await Promise.all([coursesOf(req.school), programsOf(req.school)]);
     const pattern = loose(search);
     const found = await Certificate.find({
-      courseId: { $in: courses.map(({ _id }) => _id) },
+      courseId: { $in: [...courses, ...programs].map(({ _id }) => _id) },
       ...(status && { status }),
       ...(search && { $or: [{ studentName: pattern }, { courseName: pattern }, { _id: search.toLowerCase() }] }),
     }).sort({ issuedAt: -1, _id: 1 }).skip((page - 1) * PAGE).limit(PAGE + 1).lean();
@@ -186,7 +193,7 @@ function schoolRoutes({ europass }) {
   });
 
   router.get('/:schoolId/activity', async (req, res) => {
-    const courses = await coursesOf(req.school);
+    const courses = [...await coursesOf(req.school), ...await programsOf(req.school)];
     res.render('school/activity', { title: 'Historial de actividad', tab: 'activity', ...(await history(req, courses)) });
   });
 

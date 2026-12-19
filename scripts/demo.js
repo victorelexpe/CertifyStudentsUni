@@ -7,6 +7,7 @@ const School = require('../src/models/school');
 const Staff = require('../src/models/staff');
 const Student = require('../src/models/student');
 const Course = require('../src/models/course');
+const Program = require('../src/models/program');
 const Enrollment = require('../src/models/enrollment');
 const Activity = require('../src/models/activity');
 const { createCertificateService } = require('../src/services/certificates');
@@ -28,7 +29,7 @@ async function seed({ ledger, config }) {
   const [computing, data] = informatics.degrees;
   const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
   const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
-  const [security, networks] = await Course.create([
+  const [security, networks, charts] = await Course.create([
     { ...carmen, degreeIds: [computing._id], name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5 },
     { ...carmen, degreeIds: [computing._id, data._id], name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3 },
     { ...carmen, degreeIds: [data._id], name: 'Visualización de datos', description: 'Gráficos claros para explicar resultados.', website: 'https://example.com/visualizacion', tasks: 4 },
@@ -51,16 +52,32 @@ async function seed({ ledger, config }) {
   await Enrollment.create(students.map(({ _id }, index) => ({
     studentId: _id, courseId: security._id, completedTasks: progress[index],
   })));
-  const finished = await Enrollment.create({ studentId: ana._id, courseId: networks._id, completedTasks: 3 });
-  const certificate = await createCertificateService({
-    ledger, issuerName: config.issuerName, credentials: createCredentialService({ config }),
-  }).issue({ student: ana, course: { ...networks.toObject(), school: informatics }, enrollment: finished });
+  const program = await Program.create({
+    schoolId: informatics._id, name: 'Blockchain y datos', description: 'Registrar información de forma fiable y saber explicarla.',
+    degreeId: computing._id, required: [networks._id, charts._id], optional: [], optionalCount: 0,
+  });
+  // Ana ya puede recibir el certificado del programa; a Marta le falta un curso.
   const professorName = 'Carmen Ruiz';
+  const marta = students.at(-1);
+  const service = createCertificateService({
+    ledger, issuerName: config.issuerName, credentials: createCredentialService({ config }),
+  });
   await Activity.create([
     { courseId: networks._id, action: 'created', professorName },
-    { courseId: networks._id, action: 'enrolled', studentId: ana._id },
-    { courseId: networks._id, action: 'progress', studentId: ana._id, professorName, from: 0, to: 3 },
-    { courseId: networks._id, action: 'issued', studentId: ana._id, professorName, certificateId: certificate._id },
+    { courseId: charts._id, action: 'created', professorName },
+    { courseId: program._id, action: 'programCreated', professorName: addedBy },
+  ], { ordered: true });
+  for (const [student, course] of [[ana, networks], [ana, charts], [marta, networks]]) {
+    const key = { studentId: student._id, courseId: course._id };
+    const enrollment = await Enrollment.create({ ...key, completedTasks: course.tasks });
+    const certificate = await service.issue({ student, course: { ...course.toObject(), school: informatics }, enrollment });
+    await Activity.create([
+      { ...key, action: 'enrolled' },
+      { ...key, action: 'progress', professorName, from: 0, to: course.tasks },
+      { ...key, action: 'issued', professorName, certificateId: certificate._id },
+    ], { ordered: true });
+  }
+  await Activity.create([
     { courseId: security._id, action: 'created', professorName },
     ...students.map(({ _id }) => ({ courseId: security._id, action: 'enrolled', studentId: _id })),
   ], { ordered: true });

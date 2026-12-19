@@ -1,0 +1,27 @@
+<div class="pagina estrecha">
+	<p class="volver"><a href="/school/{{school._id}}/programs{{#if program}}/{{program._id}}{{/if}}">{{t "Volver"}}</a></p>
+	<h1>{{t title}}</h1>
+	<form class="panel ficha" action="/school/{{school._id}}/programs{{#if program}}/{{program._id}}/edit{{/if}}" method="post">
+		{{> csrf}}
+		<label for="name">{{t "Nombre"}}</label>
+		<input id="name" name="name" value="{{program.name}}" maxlength="120" required>
+		<label for="description">{{t "Descripción"}}</label>
+		<textarea id="description" name="description" maxlength="300" rows="3" required>{{program.description}}</textarea>
+		{{#if degrees}}
+			<label for="degreeId">{{t "Carrera"}}</label>
+			<select id="degreeId" name="degreeId"><option value="">{{t "Ninguna"}}</option>{{#each degrees}}<option value="{{_id}}"{{#if selected}} selected{{/if}}>{{name}}</option>{{/each}}</select>
+		{{/if}}
+		<fieldset class="opciones">
+			<legend>{{t "Cursos"}}</legend>
+			{{#each courses}}
+				<div class="eleccion">
+					<label for="course_{{_id}}">{{name}}</label>
+					<select id="course_{{_id}}" name="course_{{_id}}"><option value="">{{t "No incluido"}}</option><option value="required"{{#if isRequired}} selected{{/if}}>{{t "Obligatorio"}}</option><option value="optional"{{#if isOptional}} selected{{/if}}>{{t "Optativo"}}</option></select>
+				</div>
+			{{/each}}
+		</fieldset>
+		<label for="optionalCount">{{t "Optativos que hay que completar"}}</label>
+		<input id="optionalCount" class="corto" name="optionalCount" type="number" min="0" max="500" value="{{#if program}}{{program.optionalCount}}{{else}}0{{/if}}" required>
+		<button class="boton">{{#if program}}{{t "Guardar cambios"}}{{else}}{{t "Crear programa"}}{{/if}}</button>
+	</form>
+</div>

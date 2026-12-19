@@ -98,7 +98,7 @@ function createApp({ config, ledger, quiet = false }) {
   app.use('/student', requireRole('student'), studentRoutes());
   const europass = Boolean(credentials.europass);
   app.use('/professor', requireRole('professor'), professorRoutes({ certificates, europass }));
-  app.use('/school', requireRole('professor'), schoolRoutes({ europass }));
+  app.use('/school', requireRole('professor'), schoolRoutes({ certificates, europass }));
 
   app.use((req, res) => {
     res.status(404).render('error', { title: 'Página no encontrada', message: req.t('La página que buscas no existe.') });

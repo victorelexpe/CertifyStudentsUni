@@ -15,7 +15,7 @@
 					{{#each certificates}}
 						<tr>
 							<th scope="row">{{studentName}}<span><a href="/verify/{{_id}}">{{t "Página pública"}}</a></span></th>
-							<td><a href="/school/{{@root.school._id}}/courses/{{courseId}}">{{courseName}}</a><br><span class="nota">{{professorName}}</span></td>
+							<td><a href="/school/{{@root.school._id}}/{{#if parts}}programs{{else}}courses{{/if}}/{{courseId}}">{{courseName}}</a><br><span class="nota">{{professorName}}</span></td>
 							<td>{{date issuedAt}}</td>
 							<td>{{#if (eq status "issued")}}<span class="estado">{{t "En vigor"}}</span>{{else if (eq status "revoked")}}<span class="alerta">{{t "Revocado"}}</span><br><span class="nota">{{t "Motivo: {reason}" reason=revocationReason}}</span>{{else}}<span class="nota">{{t "Sin registrar"}}</span>{{/if}}</td>
 						</tr>

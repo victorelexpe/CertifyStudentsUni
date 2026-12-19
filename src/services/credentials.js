@@ -10,6 +10,9 @@ const base64url = (value) => Buffer.from(value).toString('base64url');
 const seconds = (date) => Math.floor(new Date(date).getTime() / 1000);
 /** Identificador estable de una escuela a partir de su nombre, que es lo que queda en el certificado. */
 const schoolId = (name) => `urn:certificados:escuela:${createHash('sha256').update(name).digest('hex').slice(0, 32)}`;
+const criteria = ({ parts, completedTasks, professorName }) => (parts?.length
+  ? `Completar los cursos: ${parts.map(({ courseName }) => courseName).join('; ')}.`
+  : `Completar las ${completedTasks} tareas del curso, impartido por ${professorName}.`);
 /** Sin milésimas: la fecha debe coincidir con la del JWT, que va en segundos. */
 const instant = (date) => new Date(seconds(date) * 1000).toISOString().replace('.000Z', 'Z');
 
@@ -88,7 +91,7 @@ function createCredentialService({ config }) {
           type: 'IdentityObject', hashed: false, identityType: 'name', identityHash: certificate.studentName,
         }],
         achievement: {
-          id: `urn:certificados:curso:${certificate.courseId}`,
+          id: `urn:certificados:${certificate.parts?.length ? 'programa' : 'curso'}:${certificate.courseId}`,
           type: ['Achievement'],
           achievementType: 'CertificateOfCompletion',
           name: certificate.courseName,
@@ -97,14 +100,16 @@ function createCredentialService({ config }) {
           ...(certificate.school && {
             creator: { id: schoolId(certificate.school), type: ['Profile'], name: certificate.school, parentOrg: issuer(certificate.issuer) },
           }),
-          criteria: { narrative: `Completar las ${certificate.completedTasks} tareas del curso, impartido por ${certificate.professorName}.` },
+          criteria: { narrative: criteria(certificate) },
         },
       },
       evidence: [{
         id: `${config.publicUrl}/verify/${certificate._id}`,
         type: ['Evidence'],
         name: 'Comprobación pública del certificado',
-      }],
+      }, ...(certificate.parts || []).map(({ certificateId, courseName }) => ({
+        id: `${config.publicUrl}/verify/${certificateId}`, type: ['Evidence'], name: `Curso: ${courseName}`,
+      }))],
       credentialStatus: {
         id: `${list}#${position}`,
         type: 'BitstringStatusListEntry',

@@ -71,6 +71,7 @@ async function renderCertificate(certificate, { verifyUrl, demo, lang = 'es' }) 
     doc.on('error', reject);
   });
   const { width, height } = doc.page;
+  const program = certificate.parts?.length > 0;
 
   // Banda azul con el cuarto de escudo en negativo, como en las aplicaciones del manual.
   const band = 236;
@@ -95,23 +96,30 @@ async function renderCertificate(certificate, { verifyUrl, demo, lang = 'es' }) 
   let y = fitted(doc, certificate.studentName, {
     x: x - 1, y: 166, width: column, lines: 2, size: 46, min: 24, face: SERIF, color: BLACK,
   });
-  doc.font(ITALIC).fontSize(17).fillColor(GREY).text(t('por haber completado el curso'), x, y + 12);
+  doc.font(ITALIC).fontSize(17).fillColor(GREY).text(program ? t('por haber completado el programa') : t('por haber completado el curso'), x, y + 12);
   y = fitted(doc, certificate.courseName, {
     x, y: y + 35, width: column, lines: 2, size: 27, min: 17, face: SERIF, color: BLUE,
   });
-  fitted(doc, certificate.courseDescription, {
-    x, y: y + 7, width: column, lines: 3, size: 11, min: 9, face: SANS, color: GREY,
+  y = fitted(doc, certificate.courseDescription, {
+    x, y: y + 7, width: column, lines: program ? 2 : 3, size: 11, min: 9, face: SANS, color: GREY,
   });
 
   const base = height - 156;
+  if (program) {
+    // Los cursos ocupan el sitio que quede. La lista completa, con enlaces, está en la página de comprobación.
+    const names = certificate.parts.map(({ courseName }) => courseName).join('  ·  ');
+    fitted(doc, names, {
+      x, y: y + 12, width: column, lines: Math.max(1, Math.floor((base - y - 30) / 15)), size: 11, min: 8, face: SANS, color: BLACK,
+    });
+  }
   const detail = (label, value, left, top, size) => {
     doc.font(SANS).fontSize(8.5).fillColor(GREY).text(label, left, top, { lineBreak: false });
     doc.font(SERIF).fontSize(14).fillColor(BLACK)
       .text(String(value), left, top + 11, { width: size, height: 18, ellipsis: true });
   };
-  detail(t('Profesor'), certificate.professorName, x, base, 170);
+  detail(program ? t('Responsable') : t('Profesor'), certificate.professorName, x, base, 170);
   detail(t('Fecha de emisión'), formatDate(certificate.issuedAt, lang), x, base + 40, 170);
-  detail(t('Tareas completadas'), certificate.completedTasks, x + 152, base + 40, 90);
+  detail(program ? t('Cursos completados') : t('Tareas completadas'), certificate.completedTasks, x + 152, base + 40, 90);
 
   doc.save().translate(width - 46 - 84 - 72, base + 38).scale(0.5).path(sol(certificate.hash)).fill(GOLD).restore();
   doc.image(qr, width - 46 - 84, base - 4, { width: 84 });

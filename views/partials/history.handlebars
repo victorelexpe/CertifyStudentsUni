@@ -13,7 +13,7 @@
 								<span><a href="/verify/{{_id}}">{{t "Página pública"}}</a></span>
 							{{/with}}
 						</th>
-						{{#if ../showCourse}}<td><a href="/school/{{@root.school._id}}/courses/{{courseId}}">{{courseName}}</a></td>{{/if}}
+						{{#if ../showCourse}}<td><a href="/school/{{@root.school._id}}/{{#if course.required}}programs{{else}}courses{{/if}}/{{courseId}}">{{course.name}}</a></td>{{/if}}
 						<td>{{studentName}}</td>
 						<td>{{#if professorName}}{{professorName}}{{else}}{{t "El propio alumno"}}{{/if}}</td>
 						<td><time datetime="{{iso at}}">{{dateTime at}}</time></td>

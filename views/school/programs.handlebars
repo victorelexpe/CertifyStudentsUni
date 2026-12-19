@@ -1,0 +1,26 @@
+<div class="pagina">
+	{{> schoolHeader}}
+	<div class="titular programas">
+		<p class="entrada">{{t "Un programa reúne varios cursos. Quien los completa recibe un certificado propio de la escuela."}}</p>
+		{{#if canCreate}}<a class="boton" href="/school/{{school._id}}/programs/new">{{t "Crear programa"}}</a>{{/if}}
+	</div>
+	{{#if programs}}
+		<div class="panel clase">
+			<table>
+				<thead><tr><th scope="col">{{t "Programa"}}</th><th scope="col">{{t "Cursos"}}</th><th scope="col">{{t "Certificados"}}</th><th scope="col">{{t "Por hacer"}}</th></tr></thead>
+				<tbody>
+					{{#each programs}}
+						<tr>
+							<th scope="row"><a href="/school/{{@root.school._id}}/programs/{{_id}}">{{name}}</a>{{#if degree}}<span>{{degree}}</span>{{/if}}</th>
+							<td>{{plural courses "curso" "cursos"}}</td>
+							<td>{{plural issued "certificado" "certificados"}}</td>
+							<td>{{#if ready}}<span class="estado">{{t "{count} por emitir" count=ready}}</span>{{/if}} {{#if affected}}<span class="alerta">{{t "{count} por revisar" count=affected}}</span>{{/if}}</td>
+						</tr>
+					{{/each}}
+				</tbody>
+			</table>
+		</div>
+	{{else}}
+		{{#unless canCreate}}<div class="panel vacio"><p>{{t "Hacen falta al menos dos cursos en la escuela."}}</p></div>{{/unless}}
+	{{/if}}
+</div>

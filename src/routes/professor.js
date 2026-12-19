@@ -6,10 +6,10 @@ const Certificate = require('../models/certificate');
 const Activity = require('../models/activity');
 const Invitation = require('../models/invitation');
 const { inSchool, teaches, withSchools } = require('../services/staff');
+const { issueSelected, revokeCertificate } = require('../services/issuing');
 const { history } = require('../services/history');
 const { previewRoster, importRoster } = require('../services/roster');
 const { flash } = require('../flash');
-const { plural } = require('../i18n');
 const { AppError } = require('../errors');
 const { text, taskCount, website } = require('../validation');
 
@@ -242,30 +242,10 @@ function professorRoutes({ certificates, europass }) {
     if (!selected.length) throw new AppError(400, 'Marca al menos un alumno.');
     const enrollments = await Enrollment.find({ courseId: course._id, studentId: { $in: selected } })
       .populate('studentId').lean();
-    let issued = 0;
-    const history = [];
-    const problems = [];
-    for (const enrollment of enrollments) {
-      const student = enrollment.studentId;
-      if (!student) continue;
-      if (req.body[`name_${student._id}`] !== student.displayName) {
-        problems.push(req.t('{name} ha cambiado su nombre: revísalo de nuevo.', { name: student.displayName }));
-        continue;
-      }
-      try {
-        const certificate = await certificates.issue({ student, course, enrollment });
-        if (certificate) history.push({ action: 'issued', studentId: student._id, certificateId: certificate._id });
-        issued += 1;
-      } catch (error) {
-        if (!(error instanceof AppError)) console.error('No se pudo registrar el certificado:', error);
-        problems.push(error instanceof AppError
-          ? `${student.displayName}: ${req.t(error.message, error.params)}`
-          : req.t('{name}: el registro no responde. Vuelve a intentarlo más tarde.', { name: student.displayName }));
-      }
-    }
-    await record(req, course._id, history);
-    const summary = `${plural(req.lang, issued, 'certificado emitido', 'certificados emitidos')}.`;
-    flash(req, '{summary}', { summary: [summary, ...problems].join(' ') }, problems.length ? 'error' : 'ok');
+    const byStudent = new Map(enrollments.filter(({ studentId }) => studentId).map((item) => [item.studentId._id, item]));
+    const entries = await issueSelected(req, [...byStudent.values()].map(({ studentId }) => studentId), (student) => (
+      certificates.issue({ student, course, enrollment: byStudent.get(student._id) })));
+    await record(req, course._id, entries);
     res.redirect(`/professor/courses/${course._id}`);
   });
 
@@ -273,13 +253,7 @@ function professorRoutes({ certificates, europass }) {
     const reason = text(req.body.reason, 'Motivo', 200);
     const certificate = await Certificate.findOne({ _id: req.params.id, courseId: req.course._id }).lean();
     if (!certificate) throw new AppError(404, 'El certificado no existe.');
-    try {
-      await certificates.revoke(certificate, reason);
-    } catch (error) {
-      if (error instanceof AppError) throw error;
-      console.error('No se pudo revocar el certificado:', error);
-      throw new AppError(503, 'El registro de certificados no responde. Inténtalo más tarde.');
-    }
+    await revokeCertificate(certificates, certificate, reason);
     await record(req, req.course._id, [{ action: 'revoked', studentId: certificate.studentId, certificateId: certificate._id }]);
     flash(req, 'Certificado de {name} revocado.', { name: certificate.studentName });
     res.redirect(`/professor/courses/${req.course._id}`);

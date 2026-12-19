@@ -45,6 +45,30 @@
 		</div>
 	{{/if}}
 
+	{{#if programs}}
+		<h2 class="apartado">{{t "Programas"}}</h2>
+		<div class="rejilla">
+			{{#each programs}}
+				<article class="panel curso">
+					<h3>{{name}}</h3>
+					<p>{{description}}</p>
+					<ul class="pasos">
+						{{#each required}}<li{{#if done}} class="hecho"{{/if}}>{{name}}{{#if done}} <span class="oculto">({{t "completado"}})</span>{{/if}}</li>{{/each}}
+					</ul>
+					{{#if optional}}
+						<p class="nota">{{t "Y {count} de estos optativos:" count=optionalCount}}</p>
+						<ul class="pasos">{{#each optional}}<li{{#if done}} class="hecho"{{/if}}>{{name}}{{#if done}} <span class="oculto">({{t "completado"}})</span>{{/if}}</li>{{/each}}</ul>
+					{{/if}}
+					<div class="pie-panel">
+						<span>{{t "{done} de" done=done}} {{plural total "curso" "cursos"}}</span>
+						{{#if (eq certificate.status "issued")}}<a class="boton" href="/certificates/{{certificate._id}}/pdf">{{t "Descargar certificado"}}</a>
+						{{else if finished}}<span class="estado">{{t "Pendiente de emitir"}}</span>{{/if}}
+					</div>
+				</article>
+			{{/each}}
+		</div>
+	{{/if}}
+
 	{{#each groups}}
 		<div class="titular apartado">
 			<h2>{{t heading}}</h2>

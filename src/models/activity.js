@@ -2,7 +2,7 @@
 const { Schema, model } = require('mongoose');
 
 /*
- * Historial de un curso. No copia el nombre ni el correo del alumno: se buscan al mostrarlo,
+ * Historial de un curso o de un programa (courseId es su identificador). No copia el nombre ni el correo del alumno: se buscan al mostrarlo,
  * de modo que borrar la cuenta también los borra de aquí.
  */
 const schema = new Schema({
@@ -10,7 +10,10 @@ const schema = new Schema({
   action: {
     type: String,
     required: true,
-    enum: ['created', 'edited', 'assigned', 'imported', 'enrolled', 'left', 'progress', 'issued', 'revoked'],
+    enum: [
+      'created', 'edited', 'assigned', 'imported', 'enrolled', 'left', 'progress', 'issued', 'revoked',
+      'programCreated', 'programEdited',
+    ],
   },
   professorName: String, // vacío si lo hizo el propio alumno
   studentId: String,

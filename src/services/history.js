@@ -14,8 +14,10 @@ const ACTIONS = {
   progress: 'Progreso',
   issued: 'Certificado emitido',
   revoked: 'Certificado revocado',
+  programCreated: 'Programa creado',
+  programEdited: 'Programa editado',
 };
-const ABOUT_COURSE = ['created', 'edited', 'assigned', 'imported'];
+const NO_STUDENT = ['created', 'edited', 'assigned', 'imported', 'programCreated', 'programEdited'];
 
 /** Página pedida, dentro de límites razonables. */
 const pageOf = (req) => Math.max(1, Math.min(10_000, Number.parseInt(req.query.page, 10) || 1));
@@ -24,7 +26,7 @@ const paginate = (found, page) => ({
   items: found.slice(0, PAGE), newer: page > 1 && page - 1, older: found.length > PAGE && page + 1,
 });
 
-/** Historial de uno o varios cursos, del más reciente al más antiguo. */
+/** Historial de uno o varios cursos o programas, del más reciente al más antiguo. */
 async function history(req, courses) {
   const page = pageOf(req);
   const found = await Activity.find({ courseId: { $in: courses.map(({ _id }) => _id) } }).sort({ at: -1, _id: -1 })
@@ -42,11 +44,11 @@ async function history(req, courses) {
     ...pages,
     entries: items.map((entry) => {
       const student = studentById.get(entry.studentId);
-      const missing = ABOUT_COURSE.includes(entry.action) ? '' : req.t('Cuenta borrada');
+      const missing = NO_STUDENT.includes(entry.action) ? '' : req.t('Cuenta borrada');
       return {
         ...entry,
         label: ACTIONS[entry.action],
-        courseName: courseById.get(String(entry.courseId)).name,
+        course: courseById.get(String(entry.courseId)),
         studentName: student ? student.displayName || student.username : missing,
         certificate: certificateById.get(entry.certificateId),
       };

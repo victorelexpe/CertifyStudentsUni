@@ -17,7 +17,7 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados; en «Programas» hay un certificado listo para emitir.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
@@ -42,7 +42,7 @@ flowchart LR
 2. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
 3. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
 4. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada.
-5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable o no encontrado.
+5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable, en revisión o no encontrado.
 
 ### Escuelas y carreras
 
@@ -58,6 +58,16 @@ npm run escuela -- ETSIINF "E.T.S. de Ingenieros Informáticos" "Nombre Apellido
 ```
 
 El responsable y el profesorado necesitan además el rol `Professor` en Keyrock, y entrar con el mismo correo con el que se les dio de alta. Los certificados anteriores a las escuelas se siguen comprobando igual.
+
+### Certificados de programa
+
+Un programa reúne varios cursos de una escuela, obligatorios y optativos («estos dos y uno de estos tres»). Puede ser un curso académico completo o una especialización. El alumno ve su avance y, cuando lo completa, el responsable revisa y emite un certificado que enumera los cursos.
+
+- **Solo cuentan los cursos con certificado en vigor**, y antes de emitir se comprueba cada uno contra el registro.
+- **Su huella incluye las de todos sus cursos**: no se puede añadir, quitar ni cambiar ninguno sin que se note.
+- **Si después se revoca un curso**, la comprobación pública del programa pasa a «pendiente de revisión» y el responsable recibe el aviso en su lista. Revocarlo es decisión suya.
+
+Es un reconocimiento de la escuela, no un certificado académico oficial: no lleva notas ni créditos.
 
 ### El sol de la huella
 
@@ -136,6 +146,7 @@ npm run lint
 - Las escuelas comparten una sola organización en Fabric: la separación entre ellas la aplica la plataforma, no la blockchain.
 - El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de emitir.
 - Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.
+- Una credencial digital de programa solo indica si se ha revocado el propio programa. Si se revoca uno de sus cursos, el aviso está en la página pública.
 - El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.
 - Una credencial digital ya descargada sigue siendo válida aunque el alumno borre su cuenta, porque no depende de la base de datos.
 

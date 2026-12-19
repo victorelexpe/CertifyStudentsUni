@@ -4,13 +4,14 @@ const { Router } = require('express');
 const { rateLimit } = require('express-rate-limit');
 const Certificate = require('../models/certificate');
 const demoUsers = require('../demoUsers');
-const { canSeeCourse } = require('../services/staff');
+const { canSeeCertificate } = require('../services/staff');
 const { renderCertificate } = require('../services/pdf');
 const { AppError } = require('../errors');
 
 const RESULTS = {
   valid: { status: 200, tone: 'bien', heading: 'Certificado auténtico', detail: 'Los datos del certificado coinciden con la huella que se guardó al emitirlo.' },
   revoked: { status: 200, tone: 'mal', heading: 'Certificado revocado', detail: 'Se emitió, pero se ha anulado después. Ya no tiene validez.' },
+  affected: { status: 200, tone: 'gris', heading: 'Certificado pendiente de revisión', detail: 'Es auténtico, pero alguno de sus cursos ya no está en vigor. Consulta con la escuela.' },
   altered: { status: 200, tone: 'mal', heading: 'Certificado no fiable', detail: 'Los datos no coinciden con el registro. No lo des por bueno.' },
   pending: { status: 200, tone: 'gris', heading: 'Certificado sin registrar todavía', detail: 'La emisión no se ha confirmado todavía. Vuelve a probar más tarde.' },
   'not-found': { status: 404, tone: 'gris', heading: 'Certificado no encontrado', detail: 'No hay ningún certificado con ese código. Comprueba que esté completo.' },
@@ -78,7 +79,7 @@ function publicRoutes({ config, certificates, credentials }) {
     const certificate = await Certificate.findById(req.params.id).lean();
     const allowed = certificate && (user.role === 'student'
       ? certificate.studentId === user.id
-      : await canSeeCourse(user.id, certificate.courseId));
+      : await canSeeCertificate(user.id, certificate));
     if (!allowed) throw new AppError(404, 'El certificado no existe.');
     if (certificate.status !== 'issued') throw new AppError(409, 'Este certificado no está en vigor.');
     return certificate;

@@ -2,6 +2,7 @@
 const School = require('../models/school');
 const Staff = require('../models/staff');
 const Course = require('../models/course');
+const Program = require('../models/program');
 
 /** Une las altas hechas por correo a la cuenta que entra por primera vez. */
 async function claimStaff({ id, email }) {
@@ -22,9 +23,12 @@ const inSchool = (memberships, schoolId) => memberships.find(({ school }) => sch
 const teaches = (userId, memberships, course) => course.professorId === userId
   && (!course.schoolId || Boolean(inSchool(memberships, course.schoolId)));
 
-/** Puede ver el certificado quien imparte el curso o el responsable de su escuela. */
-async function canSeeCourse(userId, courseId) {
-  const [course, memberships] = await Promise.all([Course.findById(courseId).lean(), membershipsOf(userId)]);
+/** Puede ver un certificado quien imparte el curso o el responsable de la escuela. */
+async function canSeeCertificate(userId, { courseId }) {
+  const [course, program, memberships] = await Promise.all([
+    Course.findById(courseId).lean(), Program.findById(courseId).lean(), membershipsOf(userId),
+  ]);
+  if (program) return Boolean(inSchool(memberships, program.schoolId)?.manager);
   if (!course) return false;
   return teaches(userId, memberships, course)
     || Boolean(course.schoolId && inSchool(memberships, course.schoolId)?.manager);
@@ -41,4 +45,4 @@ async function withSchools(courses) {
   });
 }
 
-module.exports = { claimStaff, membershipsOf, inSchool, teaches, canSeeCourse, withSchools };
+module.exports = { claimStaff, membershipsOf, inSchool, teaches, canSeeCertificate, withSchools };

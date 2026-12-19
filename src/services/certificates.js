@@ -6,13 +6,17 @@ const { AppError } = require('../errors');
 /**
  * Huella SHA-256 de todo lo que afirma el certificado. El orden de los campos es fijo.
  * La sal aleatoria impide averiguar los datos personales probando nombres contra la huella.
- * La versión 2 añade la escuela; los certificados sin ella conservan su huella de siempre.
+ * La versión 2 añade la escuela y la 3, los cursos de un programa con sus propias huellas.
+ * Los certificados anteriores conservan la suya de siempre.
  */
 function hashCertificate(c) {
+  const parts = (c.parts || []).map(({ certificateId, courseName, hash }) => [certificateId, courseName, hash]);
+  const version = parts.length ? 3 : c.school ? 2 : 1;
   return createHash('sha256').update(JSON.stringify([
-    c.school ? 'certificado-v2' : 'certificado-v1', c._id, c.studentName, c.courseName, c.courseDescription,
+    `certificado-v${version}`, c._id, c.studentName, c.courseName, c.courseDescription,
     c.completedTasks, c.professorName, c.issuer, new Date(c.issuedAt).toISOString(), c.salt,
-    ...(c.school ? [c.school] : []),
+    ...(version > 1 ? [c.school] : []),
+    ...(version > 2 ? [parts] : []),
   ])).digest('hex');
 }
 
@@ -41,22 +45,15 @@ function createCertificateService({ ledger, credentials, issuerName }) {
   }
 
   /** Emite el certificado, o reintenta el registro si quedó pendiente. Devuelve null si ya estaba emitido. */
-  async function issue({ student, course, enrollment }) {
-    if (enrollment.completedTasks < course.tasks) {
-      throw new AppError(409, 'El alumno todavía no ha completado todas las tareas.');
-    }
-    const current = { studentId: student._id, courseId: course._id, active: true };
+  async function create(student, courseId, details) {
+    const current = { studentId: student._id, courseId, active: true };
     let certificate = await Certificate.findOne(current);
     if (!certificate) {
       const data = {
         ...current,
+        ...details,
         _id: randomUUID(),
         studentName: student.displayName,
-        courseName: course.name,
-        courseDescription: course.description,
-        completedTasks: enrollment.completedTasks,
-        professorName: course.professorName,
-        ...(course.school && { school: course.school.name }),
         issuer: issuerName,
         issuedAt: new Date(),
         salt: randomBytes(16).toString('hex'),
@@ -69,6 +66,37 @@ function createCertificateService({ ledger, credentials, issuerName }) {
       }
     }
     return certificate.status === 'pending' ? register(certificate) : null;
+  }
+
+  async function issue({ student, course, enrollment }) {
+    if (enrollment.completedTasks < course.tasks) {
+      throw new AppError(409, 'El alumno todavía no ha completado todas las tareas.');
+    }
+    return create(student, course._id, {
+      courseName: course.name,
+      courseDescription: course.description,
+      completedTasks: enrollment.completedTasks,
+      professorName: course.professorName,
+      ...(course.school && { school: course.school.name }),
+    });
+  }
+
+  /** Certificado de un programa. "parts" son los certificados de sus cursos: se comprueban antes de darlos por buenos. */
+  async function issueProgram({ student, program, school, managerName, parts }) {
+    if (!parts?.length) throw new AppError(409, 'El alumno todavía no ha completado el programa.');
+    const results = await Promise.all(parts.map(({ _id }) => verify(_id)));
+    if (results.some(({ result }) => result === 'unavailable')) throw new Error('El registro no responde');
+    if (results.some(({ result }) => result !== 'valid')) {
+      throw new AppError(409, 'Alguno de sus certificados de curso no es fiable. Compruébalos antes de emitir.');
+    }
+    return create(student, program._id, {
+      courseName: program.name,
+      courseDescription: program.description,
+      completedTasks: parts.length,
+      professorName: managerName,
+      school: school.name,
+      parts: parts.map(({ _id, courseName, hash }) => ({ certificateId: _id, courseName, hash })),
+    });
   }
 
   async function revoke(certificate, reason) {
@@ -102,10 +130,19 @@ function createCertificateService({ ledger, credentials, issuerName }) {
     if (entry.hash !== currentHash) {
       return { result: 'altered', registeredHash: entry.hash, currentHash };
     }
-    return { result: entry.status === 'REVOKED' ? 'revoked' : 'valid', certificate };
+    if (entry.status === 'REVOKED') return { result: 'revoked', certificate };
+    if (!certificate.parts?.length) return { result: 'valid', certificate };
+
+    // Un programa vale lo que valen sus cursos: si uno se revoca después, hay que avisarlo.
+    const parts = await Promise.all(certificate.parts.map(async (part) => ({
+      ...part, result: (await verify(part.certificateId)).result,
+    })));
+    const checked = { ...certificate, parts };
+    if (parts.some((part) => part.result === 'unavailable')) return { result: 'unavailable' };
+    return { result: parts.every((part) => part.result === 'valid') ? 'valid' : 'affected', certificate: checked };
   }
 
-  return { issue, revoke, verify };
+  return { issue, issueProgram, revoke, verify };
 }
 
 module.exports = { createCertificateService, hashCertificate };

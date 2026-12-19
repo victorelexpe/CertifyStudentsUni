@@ -3,9 +3,11 @@ const { Router } = require('express');
 const Student = require('../models/student');
 const School = require('../models/school');
 const Course = require('../models/course');
+const Program = require('../models/program');
 const Enrollment = require('../models/enrollment');
 const Certificate = require('../models/certificate');
 const Activity = require('../models/activity');
+const { progressOf, coursesIn } = require('../services/programs');
 const { withSchools } = require('../services/staff');
 const { enroll } = require('../services/roster');
 const { flash } = require('../flash');
@@ -24,11 +26,12 @@ function studentRoutes() {
   });
 
   router.get('/', async (req, res) => {
-    const [enrollments, courses, active, schools] = await Promise.all([
+    const [enrollments, courses, active, schools, programs] = await Promise.all([
       Enrollment.find({ studentId: req.student._id }).populate('courseId').lean(),
       Course.find().sort('name').lean(),
       Certificate.find({ studentId: req.student._id, active: true }).lean(),
       School.find().sort('name').lean(),
+      Program.find().sort('name').lean(),
     ]);
     const certified = new Map(active.map((item) => [String(item.courseId), item]));
     const enrolled = new Set(enrollments.map(({ courseId }) => String(courseId._id)));
@@ -39,6 +42,11 @@ function studentRoutes() {
     const others = open.filter((course) => !isMine(course));
     const withOthers = schools.filter(({ _id }) => others.some(({ school }) => school?._id.equals(_id)));
     const filter = withOthers.find(({ _id }) => String(_id) === req.query.school);
+    // Programas de su carrera o en los que ya tiene algún curso.
+    const courseName = new Map(courses.map(({ _id, name }) => [String(_id), name]));
+    const followed = programs.filter((program) => (degreeId && program.degreeId?.equals(degreeId))
+      || coursesIn([program]).some((id) => enrolled.has(String(id))));
+    const list = (ids) => ids.map((id) => ({ name: courseName.get(String(id)), done: certified.get(String(id))?.status === 'issued' }));
     const degrees = schools.flatMap((school) => school.degrees);
     res.render('student/dashboard', {
       title: 'Mis cursos',
@@ -54,6 +62,13 @@ function studentRoutes() {
       degree: degreeId && degrees.find(({ _id }) => _id.equals(degreeId)),
       schools: degrees.length && schools.filter((school) => school.degrees.length).map((school) => ({
         ...school, degrees: school.degrees.map((item) => ({ ...item, selected: Boolean(degreeId) && item._id.equals(degreeId) })),
+      })),
+      programs: followed.map((program) => ({
+        ...program,
+        ...progressOf(program, active),
+        required: list(program.required),
+        optional: list(program.optional),
+        certificate: certified.get(String(program._id)),
       })),
       groups: [
         { heading: 'Cursos de tu carrera', courses: open.filter(isMine) },

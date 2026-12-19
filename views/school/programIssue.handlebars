@@ -1,0 +1,18 @@
+<form class="pagina" action="/school/{{school._id}}/programs/{{program._id}}/issue" method="post">
+	{{> csrf}}
+	<p class="volver"><a href="/school/{{school._id}}/programs/{{program._id}}">{{t "Volver al programa"}}</a></p>
+	<div class="titular">
+		<div><h1>{{t "Revisar y emitir"}}</h1><p class="entrada">{{t "Comprueba los nombres. Una vez emitido, un certificado no se edita: solo se puede revocar y emitir otro."}}</p></div>
+		<button class="boton">{{t "Emitir"}} {{plural previews.length "certificado" "certificados"}}</button>
+	</div>
+	<div class="galeria">
+		{{#each previews}}
+			<article>
+				{{> diploma certificate}}
+				<p>{{student.email}}</p>
+				<input type="hidden" name="student" value="{{student._id}}">
+				<input type="hidden" name="name_{{student._id}}" value="{{student.displayName}}">
+			</article>
+		{{/each}}
+	</div>
+</form>
