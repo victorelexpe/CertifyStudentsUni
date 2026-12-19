@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import type { Lang } from './i18n/index.ts';
 import type { Mode } from './learning.ts';
 
 type Id = Types.ObjectId;
@@ -65,6 +66,13 @@ export interface Activity {
   from?: number; to?: number; at: Date;
 }
 export type ActivityEntry = Omit<Activity, '_id' | 'courseId' | 'at' | 'professorName'>;
+
+/** Un aviso por correo: el contenido, sin dar formato, y cuándo toca enviarlo. */
+export interface Mail {
+  _id: Id; to: string; lang: Lang; subject: string; lines: string[]; label: string; path: string;
+  attempts: number; nextAt: Date; sentAt?: Date; createdAt: Date;
+}
+export interface Recipient { _id: string; lang?: Lang; muted?: boolean; digestAt?: Date }
 
 export type LedgerStatus = 'PROPOSED' | 'ISSUED' | 'REJECTED' | 'REVOKED';
 export interface LedgerRecord { hash: string; status: LedgerStatus; approvedAt?: Date }

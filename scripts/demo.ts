@@ -154,7 +154,7 @@ async function main() {
     env: {
       ...process.env, PORT: port, PUBLIC_URL: process.env.PUBLIC_URL || `http://localhost:${port}`,
       MONGODB_URI: uri, AUTH_MODE: 'demo', LEDGER_MODE: 'local', ISSUER_NAME: '', ISSUER_LEGAL_ID: '', CREDENTIAL_KEY_FILE: '',
-      MOODLE_URL: moodle.url, MOODLE_TOKEN: 'demo',
+      MOODLE_URL: moodle.url, MOODLE_TOKEN: 'demo', SMTP_URL: '', MAIL_FROM: '',
     },
   });
   console.log('Los datos de la demo se pierden al cerrarla (Ctrl+C).');

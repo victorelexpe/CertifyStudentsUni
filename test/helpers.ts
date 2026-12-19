@@ -30,12 +30,13 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   Object.assign(process.env, {
     MONGODB_URI: mongo.getUri('test'), AUTH_MODE: 'demo', LEDGER_MODE: 'local', PUBLIC_URL: 'http://localhost:3001',
-    ISSUER_NAME: '', ISSUER_LEGAL_ID: '', CREDENTIAL_KEY_FILE: '', MOODLE_URL: '', MOODLE_TOKEN: '',
+    ISSUER_NAME: '', ISSUER_LEGAL_ID: '', CREDENTIAL_KEY_FILE: '', MOODLE_URL: '', MOODLE_TOKEN: '', SMTP_URL: '', MAIL_FROM: '',
   });
   app = next({ dev: false, dir: root });
   await app.prepare();
   context.server = http.createServer(app.getRequestHandler()).listen(0, '127.0.0.1');
   await visit('/verify').expect(200); // con la primera petición termina de arrancar
+  shared.certify.notices.stop(); // cada prueba decide cuándo se envían
   const manifest = JSON.parse(fs.readFileSync(path.join(root, '.next/server/server-reference-manifest.json'), 'utf8'));
   for (const [id, { exportedName, workers }] of Object.entries<{ exportedName: string; workers: object }>(manifest.node)) {
     // Next solo acepta una acción en las páginas que la usan. Vale cualquiera de ellas, aunque no exista el curso "x".

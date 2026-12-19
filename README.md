@@ -146,6 +146,24 @@ Si se configuran `MOODLE_URL` y `MOODLE_TOKEN`, el profesor elige uno de sus cur
 
 El curso de Moodle debe tener activada la finalización del curso. Quien administre Moodle crea un servicio web con `core_user_get_users_by_field`, `core_enrol_get_users_courses`, `core_enrol_get_enrolled_users` y `core_completion_get_course_completion_status`, y una cuenta con los permisos de lectura que enumera [`scripts/upm-moodle.php`](scripts/upm-moodle.php).
 
+### Avisos por correo
+
+Si se configuran `SMTP_URL` y `MAIL_FROM`, la plataforma avisa de lo que espera a cada persona:
+
+| Quién | Cuándo |
+|---|---|
+| Alumnado | Su certificado está listo |
+| Profesorado | Le aprueban o devuelven los datos de un curso o una microcredencial, o el rectorado rechaza un certificado que propuso |
+| Responsables de escuela | La Comisión decide sobre una microcredencial, o el rectorado rechaza un certificado que propusieron |
+| Responsables, Comisión y rectorado | Un resumen de lo pendiente, los días laborables desde las ocho: solo si hay algo nuevo, o cada semana mientras siga pendiente |
+
+- **Sin datos de más.** No llevan adjuntos ni nombres de alumnos, solo un enlace. El motivo de una devolución se incluye tal como se escribió.
+- **Nunca frenan una decisión.** Los avisos esperan en una cola. Si el servidor de correo falla, se reintentan hasta diez veces.
+- **No dejan copia.** Se borran al enviarse. Los registros de error no guardan direcciones.
+- **Se pueden desactivar** en «Avisos por correo», al pie de la web.
+
+Fuera del propio equipo, la conexión con el servidor de correo tiene que ir cifrada. La demo no envía nada: cada cuenta ve en esa misma página lo que habría recibido. Para probar el envío real, `docker compose up -d mailpit` levanta un buzón local en <http://localhost:8025>, con `SMTP_URL=smtp://localhost:1025`.
+
 ### El nombre del alumno
 
 Lo confirma la universidad, no el alumno: llega con su cuenta, en la lista que importa un profesor o queda confirmado cuando el profesor lo revisa y emite. Hasta entonces el alumno puede escribirlo. Después solo puede pedir una corrección, que acepta o rechaza cualquier profesor de sus cursos. Los certificados ya emitidos conservan el nombre que tenían.
@@ -218,7 +236,7 @@ Requisitos: Node.js 22.22.2 o posterior, Docker, `git`, `curl` y `jq`.
 ```bash
 npm ci
 cp .env.example .env         # rellena las contraseñas KEYROCK_*
-docker compose up -d         # MongoDB y Keyrock
+docker compose up -d         # MongoDB, Keyrock y buzón de pruebas
 npm run keyrock:setup        # crea la aplicación, los roles y tres cuentas de prueba
                              # copia en .env las dos líneas que muestra
 npm run fabric:up            # red Fabric de pruebas y contrato
@@ -268,7 +286,7 @@ npm run typecheck
 | `src/app` | Páginas públicas, de alumnado, de profesorado, de escuela, de la Comisión, de rectorado y acceso, con sus acciones |
 | `src/components` | Piezas comunes de la interfaz |
 | `src/access.ts` | Permisos: los comprueba cada página y cada acción |
-| `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, acceso (SAML y Keyrock), Moodle y registro (Fabric o local) |
+| `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, acceso (SAML y Keyrock), Moodle, avisos por correo y registro (Fabric o local) |
 | `src/guide.ts` | Textos de la guía de uso |
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
@@ -280,6 +298,7 @@ npm run typecheck
 - El acceso SAML y la conexión con Moodle se han probado con servidores propios, no con los de la UPM. Falta confirmar qué atributos envía y qué permisos concede.
 - «Salir» cierra la sesión de la aplicación, no la de la universidad. En un ordenador compartido hay que cerrar también el navegador.
 - Los alumnos de Moodle se traen cuando el profesor lo pide; no hay sincronización automática. Se relacionan por el correo, que debe ser el mismo en ambos sitios.
+- Los avisos por correo se han probado con un buzón local, no con el servidor de la UPM. No avisan de las revocaciones, las peticiones de cambio de nombre ni la caducidad de una microcredencial.
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
 - Aquí un mismo servidor guarda las claves de la escuela y del rectorado. La doble firma protege de errores y abusos de las personas, pero no de quien controle ese servidor: para eso, el rectorado tendría que firmar desde uno propio.
 - La fecha de emisión de un certificado de programa o de microcredencial es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.

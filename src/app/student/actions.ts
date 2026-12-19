@@ -4,7 +4,7 @@ import { requireStudent } from '@/access';
 import { attempt, field, flash, type ActionState } from '@/actions';
 import { AppError } from '@/errors';
 import { isOpen } from '@/learning';
-import { Activity, Certificate, Course, Enrollment, School, Session, Share, Student } from '@/models';
+import { Activity, Certificate, Course, Enrollment, Mail, Recipient, School, Session, Share, Student } from '@/models';
 import { changeName } from '@/services/names';
 import { enroll } from '@/services/roster';
 import { signOut } from '@/session';
@@ -82,7 +82,7 @@ export async function leaveCourse(_: ActionState, form: FormData) {
  */
 export async function deleteAccount(_: ActionState, form: FormData) {
   return attempt(async () => {
-    const { _id: studentId } = await requireStudent();
+    const { _id: studentId, email } = await requireStudent();
     const keep = field(form, 'certificates');
     const registered: CertificateStatus[] = ['issued', 'revoked'];
     if (!['keep', 'delete'].includes(keep) && await Certificate.exists({ studentId, status: { $in: registered } })) {
@@ -93,6 +93,7 @@ export async function deleteAccount(_: ActionState, form: FormData) {
     await Share.deleteMany({ studentId });
     await Activity.updateMany({ studentId }, { $unset: { studentId: 1 } });
     await Student.deleteOne({ _id: studentId });
+    await Promise.all([Mail.deleteMany({ to: email.toLowerCase() }), Recipient.deleteOne({ _id: email.toLowerCase() })]);
     await Session.deleteMany({ 'user.id': studentId }); // también las abiertas en otros dispositivos
     await signOut();
     return '/';

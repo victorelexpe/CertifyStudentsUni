@@ -46,6 +46,7 @@ export async function decideLearning(_: ActionState, form: FormData) {
     );
     if (!matchedCount) throw changed;
     await record(course._id, managerName, [{ action: accept ? 'detailsApproved' : 'detailsReturned' }]);
+    await container().notices.learningDecided(course, reason);
     await flash(accept && course.micro ? 'Microcredencial avalada. Ahora decide la Comisión.' : accept ? 'Datos académicos aprobados. Saldrán en los certificados que se emitan desde ahora.' : 'Datos académicos devueltos al profesor.');
     return `/school/${school._id}/courses/${course._id}`;
   });

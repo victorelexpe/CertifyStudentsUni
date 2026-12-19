@@ -26,9 +26,10 @@ export function loadConfig(env: Env = process.env) {
   }
   if (authMode === 'saml') required(env, ['SAML_IDP_METADATA_FILE']);
   // Van por parejas: con una sola, algo se quedó a medias.
-  for (const pair of [['SAML_KEY_FILE', 'SAML_CERT_FILE'], ['MOODLE_URL', 'MOODLE_TOKEN']]) {
+  for (const pair of [['SAML_KEY_FILE', 'SAML_CERT_FILE'], ['MOODLE_URL', 'MOODLE_TOKEN'], ['SMTP_URL', 'MAIL_FROM']]) {
     if (pair.some((name) => env[name])) required(env, pair);
   }
+  if (env.SMTP_URL && !/^smtps?:\/\/[^/]/.test(env.SMTP_URL)) throw new Error('SMTP_URL debe empezar por smtp:// o smtps://.');
   if (ledgerMode === 'fabric') required(env, ['FABRIC_CRYPTO_PATH', 'FABRIC_RECTORATE_CRYPTO_PATH']);
 
   const port = Number(env.PORT || 3001);
@@ -57,6 +58,7 @@ export function loadConfig(env: Env = process.env) {
       certFile: env.SAML_CERT_FILE || '',
     },
     moodle: { url: (env.MOODLE_URL || '').replace(/\/+$/, ''), token: env.MOODLE_TOKEN || '' }, // opcional
+    mail: { url: env.SMTP_URL || '', from: env.MAIL_FROM || '' }, // opcional; la demo no envía correos
     fabric: {
       cryptoPath: env.FABRIC_CRYPTO_PATH || '',
       mspId: env.FABRIC_MSP_ID || 'Org1MSP',

@@ -2,7 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { container } from './container.ts';
-import { Session, Student } from './models/index.ts';
+import { getTexts } from './i18n/server.ts';
+import { Recipient, Session, Student } from './models/index.ts';
 import { confirmFromUniversity, recoverName } from './services/names.ts';
 import { acceptInvitations } from './services/roster.ts';
 import { claimStaff } from './services/staff.ts';
@@ -28,6 +29,10 @@ export async function signIn(user: User, universityName = '') {
     await acceptInvitations(user);
   } else {
     await claimStaff(user);
+  }
+  // Los avisos por correo van en el idioma que usa al entrar.
+  if (user.email && container().notices.enabled) {
+    await Recipient.updateOne({ _id: user.email.toLowerCase() }, { $set: { lang: (await getTexts()).lang } }, { upsert: true });
   }
   await signOut();
   const token = randomBytes(32).toString('base64url');

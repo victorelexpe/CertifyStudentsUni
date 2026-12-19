@@ -134,6 +134,7 @@ export async function issueCertificates(_: ActionState, form: FormData) {
       return certificate;
     }, course.micro ? 'proposed' : 'issued');
     await record(course._id, staffName, entries);
+    if (!course.micro) await container().notices.certificatesReady(course.name, entries.map(({ studentId }) => studentId!));
     return `/professor/courses/${course._id}`;
   });
 }

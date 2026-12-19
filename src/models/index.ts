@@ -8,6 +8,7 @@ export { Enrollment } from './enrollment.ts';
 export { Invitation } from './invitation.ts';
 export { LedgerEntry } from './ledgerEntry.ts';
 export { Login } from './login.ts';
+export { Mail, Recipient } from './mail.ts';
 export { Program } from './program.ts';
 export { School } from './school.ts';
 export { Share } from './share.ts';

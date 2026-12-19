@@ -398,6 +398,13 @@ th .estado { display: inline-block; margin-top: 6px; }
 .declaracion li { margin-top: 6px; }
 .declaracion p { margin-top: 8px; }
 
+/* Avisos por correo */
+h1 + .avisos { margin-top: 24px; }
+.avisos > * + * { margin-top: 8px; }
+.avisos form { margin-top: 16px; }
+.pie p { margin-right: auto; }
+.entrada + .vacio { margin-top: 24px; }
+
 /* Guía */
 .guia { display: grid; grid-template-columns: 230px 1fr; gap: 40px; align-items: start; margin-top: 28px; }
 .guia nav { position: sticky; top: 24px; }

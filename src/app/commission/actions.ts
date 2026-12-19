@@ -1,6 +1,7 @@
 'use server';
 
 import { attempt, field, flash, record, type ActionState } from '@/actions';
+import { container } from '@/container';
 import { AppError } from '@/errors';
 import { awaitsCommission, stamp, validUntil } from '@/learning';
 import { Course } from '@/models';
@@ -18,17 +19,19 @@ export async function decideMicro(_: ActionState, form: FormData) {
     const changed = new AppError(409, 'La microcredencial ha cambiado mientras la revisabas. Vuelve a abrir esta página.');
     const { learning, at: endorsedAt } = course.approved!;
     if (field(form, 'endorsedAt') !== stamp(endorsedAt)) throw changed;
+    const until = validUntil(course);
     const { matchedCount } = await Course.updateOne(
       {
         _id: course._id, professorId: course.professorId, 'approved.at': endorsedAt,
         learningSentAt: course.learningSentAt ?? { $exists: false }, renewalAt: course.renewalAt ?? { $exists: false },
       },
       accept
-        ? { $set: { authorised: { learning, endorsedAt, by: member.name, at: new Date(), until: validUntil(course) } }, $unset: { renewalAt: 1 } }
+        ? { $set: { authorised: { learning, endorsedAt, by: member.name, at: new Date(), until } }, $unset: { renewalAt: 1 } }
         : { $set: { learningReturned: reason, returnedByCommission: true }, $unset: { approved: 1, renewalAt: 1 } },
     );
     if (!matchedCount) throw changed;
     await record(course._id, member.name, [{ action: accept ? 'authorised' : 'microReturned' }]);
+    await container().notices.microDecided(course, accept ? { until } : { reason });
     await flash(accept ? 'Microcredencial «{name}» aprobada.' : 'Microcredencial «{name}» devuelta. La escuela y el profesor verán el motivo.', { name: course.name });
     return '/commission';
   });

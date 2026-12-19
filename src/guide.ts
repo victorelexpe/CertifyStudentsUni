@@ -27,6 +27,17 @@ export const guide: Section[] = [
         ],
       },
       {
+        title: { es: 'Avisos por correo', en: 'Email notices' },
+        intro: {
+          es: 'Si la universidad los ha activado, recibes un correo cuando un certificado tuyo está listo o cuando te aprueban o devuelven algo.',
+          en: 'If your university has turned them on, you get an email when one of your certificates is ready or when something of yours is approved or returned.',
+        },
+        notes: [
+          { es: 'Quien aprueba o firma recibe como mucho un resumen al día, y solo si hay algo nuevo. Si algo sigue pendiente, se recuerda cada semana.', en: 'People who approve or sign get at most one summary a day, and only if there is something new. Anything still pending is repeated weekly.' },
+          { es: 'Puedes dejar de recibirlos en [[Avisos por correo]], al final de cualquier página.', en: 'You can stop receiving them under [[Avisos por correo]], at the bottom of any page.' },
+        ],
+      },
+      {
         title: { es: 'Quién hace qué', en: 'Who does what' },
         meanings: [
           { label: 'Alumnado', text: { es: 'Se matricula, sigue su avance, descarga sus certificados y los comparte.', en: 'Enrol, follow their progress, download their certificates and share them.' } },

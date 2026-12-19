@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { isValidObjectId } from 'mongoose';
+import { container } from './container.ts';
 import { Approver, Course, Program, Student } from './models/index.ts';
 import { inSchool, membershipsOf, teaches, withSchools } from './services/staff.ts';
 import { getUser } from './session.ts';
@@ -15,6 +16,14 @@ async function requireUser(role: Role) {
   if (!user) redirect('/');
   if (user.role !== role) notFound();
   return user;
+}
+
+/** El correo de quien ha entrado, si la plataforma envía avisos. */
+export async function requireNotices() {
+  const user = await getUser();
+  if (!user) redirect('/');
+  if (!container().notices.enabled || !user.email) notFound();
+  return user.email.toLowerCase();
 }
 
 export const requireStudent = cache(async () => {

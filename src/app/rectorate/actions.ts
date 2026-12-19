@@ -14,6 +14,7 @@ export async function approveProposal(_: ActionState, form: FormData) {
     await record(certificate.courseId, approver.name, [{
       action: 'approved', studentId: certificate.studentId, certificateId: certificate._id,
     }]);
+    await container().notices.certificatesReady(certificate.courseName, [certificate.studentId]);
     await flash('Certificado de {name} aprobado.', { name: certificate.studentName });
     return '/rectorate';
   });
@@ -28,6 +29,7 @@ export async function rejectProposal(_: ActionState, form: FormData) {
     await record(certificate.courseId, approver.name, [{
       action: 'rejected', studentId: certificate.studentId, certificateId: certificate._id,
     }]);
+    await container().notices.proposalRejected(certificate, reason);
     await flash('Propuesta de {name} rechazada. Quien la propuso verá el motivo.', { name: certificate.studentName });
     return '/rectorate';
   });

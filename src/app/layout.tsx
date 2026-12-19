@@ -38,7 +38,7 @@ async function linksFor(user: User | null) {
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const { t, lang } = await getTexts();
-  const { config, ledger } = container();
+  const { config, ledger, notices } = container();
   const [user, jar] = await Promise.all([getUser(), cookies()]);
   const flash = readFlash(jar.get('flash')?.value);
   const demo = config.authMode === 'demo';
@@ -68,6 +68,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         </main>
         <footer className="pie">
           <p>{t('Proyecto académico de Victor Elexpe. No es un servicio oficial de la universidad.')}</p>
+          {user?.email && notices.enabled && <Link href="/notices">{t('Avisos por correo')}</Link>}
           <Link href="/accessibility">{t('Accesibilidad')}</Link>
         </footer>
       </body>

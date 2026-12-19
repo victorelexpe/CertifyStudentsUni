@@ -27,7 +27,7 @@ test('las páginas no tienen fallos de accesibilidad detectables', async () => {
   const pages: [typeof student | null, string][] = [
     [null, '/'], [null, '/verify'], [null, `/verify/${_id}`], [null, '/accessibility'], [null, '/guide'],
     [null, share.match(/\/share\/[\w-]{20,}/)![0]],
-    [student, '/student'], [student, '/student/certificates'], [student, '/student/certificates/share'],
+    [student, '/student'], [student, '/student/certificates'], [student, '/student/certificates/share'], [student, '/notices'],
     [professor, '/professor'], [professor, '/professor/courses/new'], [professor, base],
     ...['edit', 'import', 'activity'].map((page): [typeof student | null, string] => [professor, `${base}/${page}`]),
     ...['', '/staff', '/degrees', '/programs', '/programs/new', '/certificates', '/activity'].map((page): [typeof student | null, string] => [manager, school + page]),
