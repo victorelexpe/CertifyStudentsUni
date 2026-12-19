@@ -2,6 +2,7 @@ import Form from 'next/form';
 import { requireStudent } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden } from '@/components/Certificate';
+import { factsOf, isOpen } from '@/learning';
 import { Tasks } from '@/components/Tasks';
 import { getTexts, titled } from '@/i18n/server';
 import { Certificate, Course, Enrollment, Program, School } from '@/models';
@@ -24,7 +25,7 @@ async function load(student: Student, schoolId: unknown) {
   ]);
   const enrollments = found.flatMap(({ courseId: course, completedTasks }) => (course ? [{ course, completedTasks }] : []));
   const enrolled = new Set(enrollments.map(({ course }) => String(course._id)));
-  const open = await withSchools(courses.filter(({ _id }) => !enrolled.has(String(_id))));
+  const open = await withSchools(courses.filter((course) => isOpen(course) && !enrolled.has(String(course._id))));
 
   // Primero los de su carrera. No limita la matrícula: hay optativas y dobles grados.
   const { degreeId } = student;
@@ -116,12 +117,15 @@ export default async function Dashboard({ searchParams }: PageProps<'/student'>)
             return (
               <article key={String(course._id)} className="panel curso">
                 <h2>{course.name}</h2>
+                {course.micro && <p className="nota">{t('Microcredencial')}</p>}
                 <p>{course.professorName}</p>
                 <Tasks done={completedTasks} total={course.tasks} />
                 <div className="pie-panel">
                   <span>{t('{done} de', { done: completedTasks })} {plural(course.tasks, 'tarea', 'tareas')}</span>
                   {certificate?.status === 'issued'
                     ? <a className="boton" href={`/certificates/${certificate._id}/pdf`}>{t('Descargar certificado')}</a>
+                    : certificate?.status === 'proposed'
+                      ? <span className="estado">{t('Pendiente del rectorado')}</span>
                     : completedTasks >= course.tasks
                       ? <span className="estado">{t('Pendiente de emitir')}</span>
                       : (
@@ -209,12 +213,14 @@ async function NameForm({ name, button }: { name?: string; button?: string }) {
 }
 
 async function Courses({ courses, canEnroll }: { courses: CourseWithSchool[]; canEnroll: boolean }) {
-  const { t, plural } = await getTexts();
+  const texts = await getTexts();
+  const { t, plural } = texts;
   return (
     <div className="rejilla">
-      {courses.map(({ _id, name, school, description, professorName, website, tasks }) => (
+      {courses.map(({ _id, name, school, description, professorName, website, tasks, authorised }) => (
         <article key={String(_id)} className="panel curso">
           <h2>{name}</h2>
+          {authorised && <p className="nota">{t('Microcredencial')}. {factsOf(authorised.learning, texts)}</p>}
           {school && <p className="nota">{school.name}</p>}
           <p>{description}</p>
           <p>{professorName}. <a href={website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>

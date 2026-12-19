@@ -2,14 +2,14 @@ import Link from 'next/link';
 import { requireSchoolCourse } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { CertificateLinks, Hidden } from '@/components/Certificate';
-import { LearningRows } from '@/components/Learning';
+import { LearningRows, MicroStatus } from '@/components/Learning';
 import { Table } from '@/components/Table';
 import { getTexts } from '@/i18n/server';
-import { reviewOf, stamp } from '@/learning';
+import { canRenew, reviewOf, stamp } from '@/learning';
 import { Certificate, Staff } from '@/models';
 import { classOf } from '@/services/roster';
 import { withSchools } from '@/services/staff';
-import { assignProfessor, decideLearning } from '../../../actions';
+import { askRenewal, assignProfessor, decideLearning } from '../../../actions';
 import { NewTab } from '@/components/NewTab';
 import type { Course } from '@/types';
 
@@ -37,6 +37,7 @@ export default async function SchoolCourse({ params }: PageProps<'/school/[schoo
       <p className="volver"><Link href={`/school/${schoolId}`}>{t('Cursos de la escuela')}</Link></p>
       <h1>{course.name}</h1>
       <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>
+      {course.micro && <p className="nota">{t('Microcredencial')}</p>}
       {degrees.length > 0 && <p className="nota">{degrees.map(({ name }) => name).join(', ')}</p>}
 
       <div className={orphan ? 'panel asignado destacado' : 'panel asignado'}>
@@ -56,6 +57,14 @@ export default async function SchoolCourse({ params }: PageProps<'/school/[schoo
         )}
       </div>
 
+      {course.micro && <MicroStatus course={course} />}
+      {canRenew(course) && course.professorId !== user.id && (
+        <ActionForm className="panel asignado" action={askRenewal}>
+          <Hidden values={{ schoolId, courseId: id }} />
+          <p>{t('Pide la renovación cuando la Junta de Centro la apoye. Si se concede, valdrá tres años más.')}</p>
+          <button className="boton">{t('Pedir la renovación')}</button>
+        </ActionForm>
+      )}
       <Review schoolId={schoolId} course={course} own={course.professorId === user.id} />
 
       {rows.length > 0 ? (
@@ -110,7 +119,11 @@ async function Review({ schoolId, course, own }: { schoolId: string; course: Cou
           <>
             <ActionForm className="decision" action={decideLearning}>
               <Hidden values={{ ...hidden, decision: 'approve' }} />
-              <p className="nota">{t('Saldrán en los certificados que se emitan desde ahora, con la fecha de aprobación. Los ya emitidos no cambian.')}</p>
+              <p className="nota">
+                {course.micro
+                  ? t('Apruébalos cuando la Junta de Centro avale la microcredencial. Después decide la Comisión de Títulos Propios.')
+                  : t('Saldrán en los certificados que se emitan desde ahora, con la fecha de aprobación. Los ya emitidos no cambian.')}
+              </p>
               <button className="boton">{t('Aprobar datos')}</button>
             </ActionForm>
             {state === 'pending' && (

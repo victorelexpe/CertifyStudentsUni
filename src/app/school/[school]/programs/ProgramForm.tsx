@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden } from '@/components/Certificate';
 import { getTexts } from '@/i18n/server';
+import { isOpen } from '@/learning';
 import { Course } from '@/models';
 import type { Program, School } from '@/types';
 import { createProgram, editProgram } from '../../actions';
@@ -9,13 +10,15 @@ import { createProgram, editProgram } from '../../actions';
 /** Datos de un programa. Sin "program" crea uno nuevo. */
 export async function ProgramForm({ school, program }: { school: School; program?: Program }) {
   const { t } = await getTexts();
-  const courses = await Course.find({ schoolId: school._id }).sort('name').lean();
   const schoolId = String(school._id);
   const base = `/school/${schoolId}/programs`;
   const roleOf = (id: Program['_id']) => {
     if (program?.required.some((item) => item.equals(id))) return 'required';
     return program?.optional.some((item) => item.equals(id)) ? 'optional' : '';
   };
+  // Una microcredencial sin aprobar no se publica: solo sigue aquí si ya formaba parte del programa.
+  const courses = (await Course.find({ schoolId: school._id }).sort('name').lean())
+    .filter((course) => isOpen(course) || roleOf(course._id));
   return (
     <div className="pagina estrecha">
       <p className="volver"><Link href={program ? `${base}/${program._id}` : base}>{t('Volver')}</Link></p>

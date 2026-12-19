@@ -19,16 +19,17 @@ const schema = new Schema({
   parts: [{ _id: false, certificateId: String, courseName: String, hash: String }],
   learning, // en un programa, la suma de horas y créditos de sus cursos
   learningApprovedAt: Date, // cuándo los aprobó la escuela
+  authorisedAt: Date, // en una microcredencial, cuándo la aprobó la Comisión
   issuer: { type: String, required: true },
   issuedAt: { type: Date, required: true },
   salt: { type: String, required: true },
 
   hash: { type: String, required: true },
   ledgerTx: String,
-  // pending: guardado aquí, aún sin confirmar en el registro. Los de programa pasan antes por el
+  // pending: guardado aquí, aún sin confirmar en el registro. Los de programa y microcredencial pasan antes por el
   // rectorado: proposed y, después, issued o rejected.
   status: { type: String, enum: ['pending', 'proposed', 'issued', 'rejected', 'revoked'], default: 'pending' },
-  proposedBy: String, // cuenta del responsable: nadie aprueba lo que ha propuesto
+  proposedBy: String, // cuenta de quien lo propuso: nadie aprueba lo que ha propuesto
   approverName: String,
   decidedAt: Date,
   approvalTx: String,

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { requireApprover } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden } from '@/components/Certificate';
+import { LearningRows } from '@/components/Learning';
 import { Diploma } from '@/components/Diploma';
 import { container } from '@/container';
 import { messageOf } from '@/errors';
@@ -18,7 +19,7 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
   const approver = await requireApprover();
   const certificate = await requireProposal((await params).id);
   if (certificate.status !== 'proposed') redirect('/rectorate');
-  const { t } = await getTexts();
+  const { t, date } = await getTexts();
   const [student, review] = await Promise.all([
     Student.findById(certificate.studentId).lean(),
     container().certificates.review(certificate).catch((error) => {
@@ -33,7 +34,9 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
     <div className="pagina">
       <p className="volver"><Link href="/rectorate">{t('Rectorado')}</Link></p>
       <h1>{t('Revisar propuesta')}</h1>
-      <p className="entrada">{t('Al aprobarla, el rectorado firma la misma huella que propuso la escuela. Después, solo la escuela puede revocar el certificado.')}</p>
+      <p className="entrada">{certificate.authorisedAt
+        ? t('Al aprobarla, el rectorado firma la misma huella que propuso el profesor. Después, solo el profesor puede revocar el certificado.')
+        : t('Al aprobarla, el rectorado firma la misma huella que propuso la escuela. Después, solo la escuela puede revocar el certificado.')}</p>
       {!review && <p className="alerta">{t('El registro de certificados no responde. Inténtalo más tarde.')}</p>}
       {review && !review.intact && <p className="alerta">{t('Los datos no coinciden con los que propuso la escuela. No se puede aprobar.')}</p>}
       {own && <p className="alerta">{t('No puedes aprobar una propuesta tuya: debe hacerlo otra persona del rectorado.')}</p>}
@@ -45,7 +48,13 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
             <div><dt>{t('Alumno')}</dt><dd>{certificate.studentName}{student && <><br /><span className="nota">{student.email}</span></>}</dd></div>
             <div><dt>{t('Escuela')}</dt><dd>{certificate.school}</dd></div>
             <div><dt>{t('Propuesto por')}</dt><dd>{certificate.professorName}</dd></div>
-            <div>
+            {certificate.authorisedAt && certificate.learning && (
+              <>
+                <div><dt>{t('Microcredencial')}</dt><dd>{t('Aprobada por la Comisión el {date}', { date: date(certificate.authorisedAt) })}</dd></div>
+                <LearningRows learning={certificate.learning} />
+              </>
+            )}
+            {parts.length > 0 && <div>
               <dt>{t('Cursos')}</dt>
               <dd>
                 <ul className="partes">
@@ -54,7 +63,7 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
                   ))}
                 </ul>
               </dd>
-            </div>
+            </div>}
           </dl>
           {canApprove && (
             <ActionForm className="decision" action={approveProposal}>
@@ -66,7 +75,7 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
             <summary>{t('Rechazar')}</summary>
             <ActionForm action={rejectProposal}>
               <Hidden values={{ id: certificate._id }} />
-              <label htmlFor="reason">{t('Motivo (lo verá la escuela)')}</label>
+              <label htmlFor="reason">{certificate.authorisedAt ? t('Motivo (lo verá el profesor)') : t('Motivo (lo verá la escuela)')}</label>
               <input id="reason" name="reason" maxLength={200} required />
               <button className="boton rojo">{t('Rechazar propuesta')}</button>
             </ActionForm>

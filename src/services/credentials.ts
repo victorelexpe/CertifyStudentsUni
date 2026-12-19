@@ -18,8 +18,10 @@ const base64url = (value: string) => Buffer.from(value).toString('base64url');
 const seconds = (date: Date | string | number) => Math.floor(new Date(date).getTime() / 1000);
 /** Identificador estable de una escuela a partir de su nombre, que es lo que queda en el certificado. */
 const schoolId = (name: string) => `urn:certificados:escuela:${createHash('sha256').update(name).digest('hex').slice(0, 32)}`;
-const approval = ({ school, learningApprovedAt }: Certificate) => learningApprovedAt
-  && `Datos académicos aprobados por ${school} el ${textsFor('es').date(learningApprovedAt)}.`;
+const approval = ({ school, learningApprovedAt, authorisedAt }: Certificate) => [
+  learningApprovedAt && `Datos académicos aprobados por ${school} el ${textsFor('es').date(learningApprovedAt)}.`,
+  authorisedAt && `Microcredencial aprobada por la Comisión de Títulos Propios el ${textsFor('es').date(authorisedAt)}.`,
+].filter(Boolean).join(' ');
 const criteria = (certificate: Certificate) => [certificateCriteria(certificate), approval(certificate)].filter(Boolean).join(' ');
 const certificateCriteria = ({ parts, completedTasks, professorName, learning }: Certificate) => [
   parts?.length
@@ -115,7 +117,7 @@ export function createCredentialService({ config }: { config: Config }) {
         achievement: {
           id: `urn:certificados:${certificate.parts?.length ? 'programa' : 'curso'}:${certificate.courseId}`,
           type: ['Achievement'],
-          achievementType: 'CertificateOfCompletion',
+          achievementType: certificate.authorisedAt ? 'MicroCredential' : 'CertificateOfCompletion',
           name: certificate.courseName,
           description: certificate.courseDescription,
           inLanguage: 'es',
@@ -342,7 +344,7 @@ function europass(certificate: Certificate, config: Config) {
           description: es(certificate.courseDescription),
           ...(certificate.learning && specification(certificate, certificate.learning)),
           ...(certificate.learningApprovedAt && {
-            additionalNote: { id: uid('note:1'), type: 'Note', noteLiteral: es(approval(certificate)!) },
+            additionalNote: { id: uid('note:1'), type: 'Note', noteLiteral: es(approval(certificate)) },
           }),
           awardedBy: {
             id: uid('awardingProcess:1'),

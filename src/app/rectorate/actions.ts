@@ -28,7 +28,7 @@ export async function rejectProposal(_: ActionState, form: FormData) {
     await record(certificate.courseId, approver.name, [{
       action: 'rejected', studentId: certificate.studentId, certificateId: certificate._id,
     }]);
-    await flash('Propuesta de {name} rechazada. La escuela verá el motivo.', { name: certificate.studentName });
+    await flash('Propuesta de {name} rechazada. Quien la propuso verá el motivo.', { name: certificate.studentName });
     return '/rectorate';
   });
 }

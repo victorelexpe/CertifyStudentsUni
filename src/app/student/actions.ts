@@ -3,6 +3,7 @@
 import { requireStudent } from '@/access';
 import { attempt, field, flash, type ActionState } from '@/actions';
 import { AppError } from '@/errors';
+import { isOpen } from '@/learning';
 import { Activity, Certificate, Course, Enrollment, School, Session, Share, Student } from '@/models';
 import { changeName } from '@/services/names';
 import { enroll } from '@/services/roster';
@@ -54,6 +55,7 @@ export async function enrollMe(_: ActionState, form: FormData) {
       throw new AppError(409, 'Indica tu nombre y apellidos antes de matricularte: aparecerán en el certificado.');
     }
     const course = await chosenCourse(form);
+    if (!isOpen(course)) throw new AppError(409, 'Esta microcredencial no admite alumnos nuevos.');
     await enroll(student._id, course._id);
     await flash('Te has matriculado en {course}.', { course: course.name });
     return '/student';

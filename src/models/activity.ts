@@ -14,7 +14,7 @@ const schema = new Schema({
     enum: [
       'created', 'edited', 'assigned', 'imported', 'synced', 'enrolled', 'left', 'progress', 'issued', 'revoked', 'renamed',
       'programCreated', 'programEdited', 'proposed', 'approved', 'rejected',
-      'detailsApproved', 'detailsReturned',
+      'detailsApproved', 'detailsReturned', 'authorised', 'microReturned', 'renewalAsked',
     ],
   },
   professorName: String, // vacío si lo hizo el propio alumno

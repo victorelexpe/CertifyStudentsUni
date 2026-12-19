@@ -4,13 +4,14 @@ import type { Course, Student as StudentDoc, User } from '../types.ts';
 import { personName, isEmail } from '../validation.ts';
 import { confirmedAmong, confirmFromList } from './names.ts';
 import { AppError } from '../errors.ts';
+import { isOpen } from '../learning.ts';
 
 export interface RosterRow { email: string; name: string; problem?: string; completed?: number } // tareas hechas, si se saben
 export interface PreviewRow extends RosterRow {
   state: 'error' | 'enrolled' | 'confirm' | 'ready' | 'waiting' | 'invite'; student?: StudentDoc; confirmed?: boolean;
   from: number; to: number; locked?: boolean; // tareas antes y después
 }
-type CourseId = Pick<Course, '_id'>;
+type CourseId = Pick<Course, '_id' | 'micro' | 'authorised'>;
 /** Filas que cambian algo. */
 export const changes = ({ state, from, to }: PreviewRow) => ['ready', 'confirm', 'invite'].includes(state) || to > from;
 
@@ -101,16 +102,18 @@ export async function previewRoster(course: CourseId, rows: RosterRow[]): Promis
   const byEmail = new Map(students.map((student) => [student.email.toLowerCase(), student]));
   const waiting = new Map(invited.map(({ email, completedTasks }) => [email, completedTasks ?? 0]));
   return rows.map((row): PreviewRow => {
-    if (row.problem) return { ...row, state: 'error', from: 0, to: 0 };
     const student = byEmail.get(row.email);
+    const known = student ? enrolled.has(student._id) : waiting.has(row.email);
+    const problem = row.problem ?? (known || isOpen(course) ? undefined : 'Esta microcredencial no admite alumnos nuevos.');
+    if (problem) return { ...row, problem, state: 'error', from: 0, to: 0 };
     const from = (student ? enrolled.get(student._id) : waiting.get(row.email)) ?? 0;
     // El avance solo sube: el profesor puede haber apuntado algo que la lista no sabe.
     const locked = Boolean(student && certified.includes(student._id));
     const progress = { from, to: locked ? from : Math.max(from, row.completed ?? 0), locked };
     if (student) {
-      const known = { ...row, ...progress, student, confirmed: confirmed.has(student._id) };
-      if (!enrolled.has(student._id)) return { ...known, state: 'ready' };
-      return { ...known, state: known.confirmed ? 'enrolled' : 'confirm' };
+      const details = { ...row, ...progress, student, confirmed: confirmed.has(student._id) };
+      if (!enrolled.has(student._id)) return { ...details, state: 'ready' };
+      return { ...details, state: details.confirmed ? 'enrolled' : 'confirm' };
     }
     return { ...row, ...progress, state: waiting.has(row.email) ? 'waiting' : 'invite' };
   });

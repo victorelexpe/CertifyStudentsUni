@@ -1,5 +1,5 @@
 import { AppError } from './errors.ts';
-import { isMode, LEVELS } from './learning.ts';
+import { isMode, LEVELS, MICRO_MAX } from './learning.ts';
 import type { Learning } from './types.ts';
 
 export function text(value: unknown, label: string, max: number) {
@@ -46,13 +46,18 @@ export function website(value: unknown) {
 const MAX_OUTCOMES = 8;
 
 /** Datos académicos del curso. Son opcionales, pero a medias no sirven: o están todos o ninguno. */
-export function learning(form: FormData): Learning | undefined {
+export function learning(form: FormData, micro = false): Learning | undefined {
   const read = (name: string) => String(form.get(name) ?? '').trim();
-  if (!['hours', 'ects', 'level', 'mode', 'assessment', 'outcomes'].some(read)) return undefined;
+  if (!['hours', 'ects', 'level', 'mode', 'assessment', 'outcomes'].some(read)) {
+    if (micro) throw new AppError(400, 'Una microcredencial necesita todos los datos académicos, también los créditos.');
+    return undefined;
+  }
   const [hours, ects, level, mode] = [Number(read('hours')), Number(read('ects').replace(',', '.')), Number(read('level')), read('mode')];
   if (!Number.isInteger(hours) || hours < 1 || hours > 2_000) {
     throw new AppError(400, 'Horas de trabajo: indica un número entero entre 1 y 2000.');
   }
+  if (micro && !read('ects')) throw new AppError(400, 'Una microcredencial necesita todos los datos académicos, también los créditos.');
+  if (micro && ects > MICRO_MAX) throw new AppError(400, 'Una microcredencial tiene menos de 15 créditos ECTS.');
   if (read('ects')) {
     if (!(ects > 0) || !Number.isInteger(ects * 2)) throw new AppError(400, 'Créditos ECTS: usa créditos enteros o medios.');
     // Real Decreto 1125/2003: entre 25 y 30 horas por crédito.

@@ -26,11 +26,11 @@ async function linksFor(user: User | null) {
   if (user.role === 'student') {
     return [{ href: '/student', label: t('Cursos') }, { href: '/student/certificates', label: t('Certificados') }, ...common];
   }
-  const [memberships, approver] = await Promise.all([membershipsOf(user.id), Approver.exists({ userId: user.id })]);
+  const [memberships, approver] = await Promise.all([membershipsOf(user.id), Approver.findOne({ userId: user.id }).lean()]);
   const manager = memberships.some((membership) => membership.manager);
   return [
     ...(manager ? [{ href: '/school', label: t('Escuela') }] : []),
-    ...(approver ? [{ href: '/rectorate', label: t('Rectorado') }] : []),
+    ...(approver ? [approver.commission ? { href: '/commission', label: t('Comisión') } : { href: '/rectorate', label: t('Rectorado') }] : []),
     ...(memberships.length || !approver ? [{ href: '/professor', label: manager ? t('Mis cursos') : t('Cursos') }] : []),
     ...common,
   ];

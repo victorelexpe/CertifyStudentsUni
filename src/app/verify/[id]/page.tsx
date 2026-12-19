@@ -16,7 +16,7 @@ const RESULTS: Record<Exclude<Result, 'not-found'>, { tone: string; heading: str
   affected: { tone: 'gris', heading: 'Certificado pendiente de revisión', detail: 'Es auténtico, pero alguno de sus cursos ya no está en vigor. Consulta con la escuela.' },
   proposed: { tone: 'gris', heading: 'Certificado pendiente de aprobar', detail: 'La escuela lo ha propuesto, pero el rectorado todavía no lo ha aprobado. Aún no tiene validez.' },
   rejected: { tone: 'mal', heading: 'Certificado no aprobado', detail: 'El rectorado rechazó la propuesta. No tiene validez.' },
-  unapproved: { tone: 'mal', heading: 'Certificado no fiable', detail: 'No consta la aprobación del rectorado, que es obligatoria en los programas. No lo des por bueno.' },
+  unapproved: { tone: 'mal', heading: 'Certificado no fiable', detail: 'No consta la aprobación del rectorado, que es obligatoria en programas y microcredenciales. No lo des por bueno.' },
   altered: { tone: 'mal', heading: 'Certificado no fiable', detail: 'Los datos no coinciden con el registro. No lo des por bueno.' },
   pending: { tone: 'gris', heading: 'Certificado sin registrar todavía', detail: 'La emisión no se ha confirmado todavía. Vuelve a probar más tarde.' },
   unavailable: { tone: 'gris', heading: 'No se puede comprobar ahora', detail: 'El registro no responde. Esto no significa que el certificado sea falso.' },
@@ -60,14 +60,14 @@ export default async function Verified({ params }: PageProps<'/verify/[id]'>) {
 
 async function Data({ certificate }: { certificate: NonNullable<Verification['certificate']> }) {
   const { t, date } = await getTexts();
-  const { learning, learningApprovedAt, parts, approvedAt, revokedAt, ledgerTx, approvalTx } = certificate;
+  const { learning, learningApprovedAt, authorisedAt, parts, approvedAt, revokedAt, ledgerTx, approvalTx } = certificate;
   const program = parts.length > 0;
   return (
     <div className="panel datos">
       <h2>{t('Datos del certificado')}</h2>
       <dl>
         <div><dt>{t('Titular')}</dt><dd>{certificate.studentName}</dd></div>
-        <div><dt>{program ? t('Programa') : t('Curso')}</dt><dd>{certificate.courseName}</dd></div>
+        <div><dt>{program ? t('Programa') : authorisedAt ? t('Microcredencial') : t('Curso')}</dt><dd>{certificate.courseName}</dd></div>
         {certificate.school && <div><dt>{t('Escuela')}</dt><dd>{certificate.school}</dd></div>}
         <div><dt>{program ? t('Responsable') : t('Profesor')}</dt><dd>{certificate.professorName}</dd></div>
         {program ? (
@@ -97,6 +97,7 @@ async function Data({ certificate }: { certificate: NonNullable<Verification['ce
             )}
           </>
         )}
+        {authorisedAt && <div><dt>{t('Comisión de Títulos Propios')}</dt><dd>{t('Aprobada el {date}', { date: date(authorisedAt) })}</dd></div>}
         <div><dt>{t('Emisor')}</dt><dd>{certificate.issuer}</dd></div>
         <div><dt>{t('Emitido')}</dt><dd>{date(certificate.issuedAt)}</dd></div>
         {approvedAt && <div><dt>{t('Aprobado')}</dt><dd>{t('Por el rectorado, el {date}', { date: date(approvedAt) })}</dd></div>}
@@ -106,7 +107,7 @@ async function Data({ certificate }: { certificate: NonNullable<Verification['ce
         <summary>{t('Datos técnicos')}</summary>
         <dl className="tecnicos">
           <div><dt>{t('Huella SHA-256')}</dt><dd>{certificate.hash}</dd></div>
-          {ledgerTx && <div><dt>{program ? t('Firma de la escuela en el registro') : t('Transacción en el registro')}</dt><dd>{ledgerTx}</dd></div>}
+          {ledgerTx && <div><dt>{program || authorisedAt ? t('Firma de la escuela en el registro') : t('Transacción en el registro')}</dt><dd>{ledgerTx}</dd></div>}
           {approvalTx && <div><dt>{t('Firma del rectorado en el registro')}</dt><dd>{approvalTx}</dd></div>}
         </dl>
       </details>

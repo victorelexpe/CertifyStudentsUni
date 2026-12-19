@@ -19,7 +19,7 @@ export const guide: Section[] = [
         title: { es: 'Entrar', en: 'Sign in' },
         steps: [
           { es: 'Pulsa [[Entrar]] y usa la cuenta que te ha dado la universidad. Aquí no hay que registrarse.', en: 'Press [[Entrar]] and use the account your university gave you. There is nothing to register for here.' },
-          { es: 'Llegarás a tu zona: alumnado, profesorado, escuela o rectorado. Cada persona ve solo lo que le corresponde.', en: 'You will land in your own area: students, teachers, school or Rector’s Office. Each person only sees what concerns them.' },
+          { es: 'Llegarás a tu zona: alumnado, profesorado, escuela, Comisión o rectorado. Cada persona ve solo lo que le corresponde.', en: 'You will land in your own area: students, teachers, school, Committee or Rector’s Office. Each person only sees what concerns them.' },
         ],
         notes: [
           { es: 'Para comprobar un certificado no hace falta cuenta.', en: 'You do not need an account to verify a certificate.' },
@@ -32,7 +32,8 @@ export const guide: Section[] = [
           { label: 'Alumnado', text: { es: 'Se matricula, sigue su avance, descarga sus certificados y los comparte.', en: 'Enrol, follow their progress, download their certificates and share them.' } },
           { label: 'Profesorado', text: { es: 'Crea cursos, lleva el avance de la clase y emite los certificados.', en: 'Create courses, track the class’s progress and issue certificates.' } },
           { label: 'Responsable', text: { es: 'Gestiona la escuela: profesorado, carreras y programas. Aprueba los datos académicos.', en: 'Runs the school: teachers, degrees and programmes. Approves academic details.' } },
-          { label: 'Rectorado', text: { es: 'Aprueba o rechaza los certificados de programa que proponen las escuelas.', en: 'Approves or rejects the programme certificates that schools propose.' } },
+          { label: 'Comisión', text: { es: 'Aprueba las microcredenciales antes de que se publiquen.', en: 'Approves micro-credentials before they are published.' } },
+          { label: 'Rectorado', text: { es: 'Firma los certificados de programa y de microcredencial.', en: 'Signs programme and micro-credential certificates.' } },
         ],
       },
     ],
@@ -160,6 +161,22 @@ export const guide: Section[] = [
         ],
       },
       {
+        title: { es: 'Crear una microcredencial', en: 'Create a micro-credential' },
+        intro: {
+          es: 'Es un curso de menos de 15 créditos que aprueba la universidad. Elige [[Microcredencial]] al crearlo: después no se puede cambiar el tipo.',
+          en: 'It is a course of fewer than 15 credits approved by the university. Choose [[Microcredencial]] when you create it: the type cannot be changed later.',
+        },
+        steps: [
+          { es: 'Rellena todos los datos académicos, también los créditos.', en: 'Fill in all the academic details, including the credits.' },
+          { es: 'La escuela la avala y después la Comisión decide. La página del curso te dice en qué paso está.', en: 'The school endorses it and then the Committee decides. The course page tells you which step it is at.' },
+          { es: 'Cuando alguien termine, pulsa [[Revisar y proponer]]. Su certificado valdrá cuando lo firme el rectorado.', en: 'When someone finishes, press [[Revisar y proponer]]. Their certificate becomes valid once the Rector’s Office signs it.' },
+        ],
+        notes: [
+          { es: 'Hasta que la Comisión la apruebe no se publica ni admite alumnos.', en: 'Until the Committee approves it, it is not published and takes no students.' },
+          { es: 'Si cambias los datos académicos, se sigue usando la versión aprobada hasta que aprueben la nueva.', en: 'If you change the academic details, the approved version stays in use until the new one is approved.' },
+        ],
+      },
+      {
         title: { es: 'Añadir alumnos', en: 'Add students' },
         intro: { es: 'Pueden matricularse solos, o puedes traerlos tú:', en: 'They can enrol themselves, or you can bring them in:' },
         steps: [
@@ -233,6 +250,16 @@ export const guide: Section[] = [
         ],
       },
       {
+        title: { es: 'Avalar y renovar microcredenciales', en: 'Endorse and renew micro-credentials' },
+        steps: [
+          { es: 'Cuando la Junta de Centro la avale, abre la microcredencial y pulsa [[Aprobar datos]]. Pasará a la Comisión.', en: 'Once the School Board endorses it, open the micro-credential and press [[Aprobar datos]]. It then goes to the Committee.' },
+          { es: 'La aprobación vale tres años. Durante el último verás [[Hay que renovarla]]: ábrela y pulsa [[Pedir la renovación]].', en: 'Approval lasts three years. During the last one you will see [[Hay que renovarla]]: open it and press [[Pedir la renovación]].' },
+        ],
+        notes: [
+          { es: 'Si caduca, no admite alumnos nuevos, pero quien ya está matriculado puede terminar y recibir su certificado.', en: 'If it expires, it takes no new students, but those already enrolled can finish and receive their certificate.' },
+        ],
+      },
+      {
         title: { es: 'Crear un programa', en: 'Create a programme' },
         steps: [
           { es: 'En [[Programas]], pulsa [[Crear programa]] y marca cada curso como obligatorio u optativo. Hacen falta al menos dos.', en: 'Under [[Programas]], press [[Crear programa]] and mark each course as required or elective. At least two are needed.' },
@@ -254,20 +281,39 @@ export const guide: Section[] = [
     ],
   },
   {
+    id: 'commission',
+    title: { es: 'Comisión de Títulos Propios', en: 'University Awards Committee' },
+    intro: { es: 'Decides qué microcredenciales se pueden ofrecer.', en: 'You decide which micro-credentials can be offered.' },
+    topics: [
+      {
+        title: { es: 'Decidir sobre una microcredencial', en: 'Decide on a micro-credential' },
+        steps: [
+          { es: 'En [[Comisión]] están las que ya ha avalado su escuela: nuevas, con cambios o por renovar. Pulsa [[Revisar]].', en: 'Under [[Comisión]] you will find those already endorsed by their school: new, changed or due for renewal. Press [[Revisar]].' },
+          { es: 'Comprueba los datos. Si ya había una versión aprobada, la verás al lado.', en: 'Check the details. If a version was already approved, you will see it alongside.' },
+          { es: 'Pulsa [[Aprobar microcredencial]], o [[Devolver a la escuela]] con el motivo.', en: 'Press [[Aprobar microcredencial]], or [[Devolver a la escuela]] with the reason.' },
+        ],
+        notes: [
+          { es: 'Aprobar un cambio no alarga la vigencia. Para eso, la escuela pide la renovación.', en: 'Approving a change does not extend its validity. For that, the school requests a renewal.' },
+          { es: 'No puedes decidir sobre una que impartes o que has avalado tú.', en: 'You cannot decide on one that you teach or endorsed yourself.' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'rectorate',
     title: { es: 'Rectorado', en: 'Rector’s Office' },
-    intro: { es: 'Das la segunda firma a los certificados de programa. Sin ella no son válidos.', en: 'You give programme certificates their second signature. Without it they are not valid.' },
+    intro: { es: 'Das la segunda firma a los certificados de programa y de microcredencial. Sin ella no son válidos.', en: 'You give programme and micro-credential certificates their second signature. Without it they are not valid.' },
     topics: [
       {
         title: { es: 'Decidir una propuesta', en: 'Decide on a proposal' },
         steps: [
           { es: 'En [[Rectorado]], pulsa [[Revisar]] en la propuesta.', en: 'Under [[Rectorado]], press [[Revisar]] on the proposal.' },
-          { es: 'Comprueba el certificado y sus cursos. Cada uno debe aparecer como [[Auténtico]].', en: 'Check the certificate and its courses. Each one must appear as [[Auténtico]].' },
-          { es: 'Pulsa [[Aprobar certificado]], o [[Rechazar]] e indica el motivo a la escuela.', en: 'Press [[Aprobar certificado]], or [[Rechazar]] and give the school a reason.' },
+          { es: 'Comprueba el certificado. En un programa, cada curso debe aparecer como [[Auténtico]].', en: 'Check the certificate. In a programme, each course must appear as [[Auténtico]].' },
+          { es: 'Pulsa [[Aprobar certificado]], o [[Rechazar]] e indica el motivo. Lo verá quien lo propuso.', en: 'Press [[Aprobar certificado]], or [[Rechazar]] and give a reason. Whoever proposed it will see it.' },
         ],
         notes: [
           { es: 'No podrás aprobarla si los datos han cambiado, si algún curso no está en vigor o si la propusiste tú.', en: 'You cannot approve it if the details have changed, if a course is not in force or if you proposed it yourself.' },
-          { es: 'Una vez aprobado, solo la escuela puede revocarlo.', en: 'Once approved, only the school can revoke it.' },
+          { es: 'Una vez aprobado, solo puede revocarlo la escuela o, si es de una microcredencial, el profesor.', en: 'Once approved, only the school can revoke it or, for a micro-credential, the teacher.' },
         ],
       },
     ],

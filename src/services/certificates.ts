@@ -5,7 +5,7 @@ import type {
   Approver, Certificate as CertificateDoc, Course, Enrollment, Ledger, Part, Program, School, Student,
 } from '../types.ts';
 import { AppError, isDuplicate, messageOf } from '../errors.ts';
-import { totalOf, valuesOf } from '../learning.ts';
+import { inUse, totalOf, valuesOf } from '../learning.ts';
 
 export type Result = 'valid' | 'affected' | 'proposed' | 'rejected' | 'unapproved' | 'revoked' | 'altered' | 'pending'
   | 'not-found' | 'unavailable';
@@ -17,7 +17,7 @@ export interface Verification {
   currentHash?: string;
 }
 type Hashed = Pick<CertificateDoc, '_id' | 'studentName' | 'courseName' | 'courseDescription' | 'completedTasks'
-  | 'professorName' | 'issuer' | 'salt' | 'school' | 'learning' | 'learningApprovedAt'> & { issuedAt: Date | string; parts?: Part[] };
+  | 'professorName' | 'issuer' | 'salt' | 'school' | 'learning' | 'learningApprovedAt' | 'authorisedAt'> & { issuedAt: Date | string; parts?: Part[] };
 type Details = Omit<Hashed, '_id' | 'studentName' | 'issuer' | 'issuedAt' | 'salt'> & { proposedBy?: string };
 
 /**
@@ -25,33 +25,37 @@ type Details = Omit<Hashed, '_id' | 'studentName' | 'issuer' | 'issuedAt' | 'sal
  * La sal aleatoria impide averiguar los datos personales probando nombres contra la huella.
  * La versión 2 añade la escuela y la 3, los cursos de un programa con sus propias huellas.
  * La 4 añade los datos académicos a un certificado de curso o de programa.
- * La 5 añade cuándo aprobó la escuela esos datos.
+ * La 5 añade cuándo aprobó la escuela esos datos y la 6, cuándo aprobó la Comisión una microcredencial.
  * Los certificados anteriores conservan la suya de siempre.
  */
 export function hashCertificate(c: Hashed) {
   const parts = (c.parts || []).map(({ certificateId, courseName, hash }) => [certificateId, courseName, hash]);
-  const { learning, learningApprovedAt } = c;
-  const version = learning ? (learningApprovedAt ? 5 : 4) : parts.length ? 3 : c.school ? 2 : 1;
+  const { learning, learningApprovedAt, authorisedAt } = c;
+  const version = authorisedAt ? 6 : learning ? (learningApprovedAt ? 5 : 4) : parts.length ? 3 : c.school ? 2 : 1;
   return createHash('sha256').update(JSON.stringify([
     `certificado-v${version}`, c._id, c.studentName, c.courseName, c.courseDescription,
     c.completedTasks, c.professorName, c.issuer, new Date(c.issuedAt).toISOString(), c.salt,
     ...(version > 1 ? [c.school ?? null] : []),
     ...(version > 2 ? [parts] : []),
     ...(learning ? [valuesOf(learning)] : []),
-    ...(version > 4 ? [new Date(learningApprovedAt!).toISOString()] : []),
+    ...(version > 4 ? [learningApprovedAt ? new Date(learningApprovedAt).toISOString() : null] : []),
+    ...(version > 5 ? [new Date(authorisedAt!).toISOString()] : []),
   ])).digest('hex');
 }
+
+/** Los de programa y los de microcredencial solo valen con la firma del rectorado. */
+const needsApproval = ({ parts, authorisedAt }: Pick<CertificateDoc, 'authorisedAt'> & { parts?: Part[] }) => Boolean(parts?.length || authorisedAt);
 
 export function createCertificateService({ ledger, credentials, issuerName }: {
   ledger: Ledger; credentials: { revoke(id: string): PromiseLike<unknown> }; issuerName: string;
 }) {
-  /** Registra un certificado pendiente, o su propuesta si es de un programa. Se puede repetir sin riesgo si un intento falló a medias. */
+  /** Registra un certificado pendiente, o su propuesta si necesita otra firma. Se puede repetir sin riesgo si un intento falló a medias. */
   async function register(certificate: CertificateDoc) {
     const existing = await ledger.read(certificate._id);
     if (existing && existing.hash !== certificate.hash) {
       throw new Error(`La huella registrada de ${certificate._id} no coincide`);
     }
-    const proposal = certificate.parts.length > 0;
+    const proposal = needsApproval(certificate);
     let tx: { txId?: string } = {};
     if (!existing) {
       try {
@@ -94,19 +98,22 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     return certificate.status === 'pending' ? register(certificate) : null;
   }
 
+  /** Emite el certificado de un curso. El de una microcredencial queda propuesto al rectorado. */
   async function issue({ student, course, enrollment }: {
     student: Student; course: Course & { school?: Pick<School, 'name'> }; enrollment: Pick<Enrollment, 'completedTasks'>;
   }) {
     if (enrollment.completedTasks < course.tasks) {
       throw new AppError(409, 'El alumno todavía no ha completado todas las tareas.');
     }
+    if (course.micro && !course.authorised) throw new AppError(409, 'La Comisión todavía no ha aprobado esta microcredencial.');
     return create(student, course._id, {
       courseName: course.name,
       courseDescription: course.description,
       completedTasks: enrollment.completedTasks,
       professorName: course.professorName,
       ...(course.school && { school: course.school.name }),
-      ...(course.approved && { learning: course.approved.learning, learningApprovedAt: course.approved.at }),
+      ...inUse(course),
+      ...(course.micro && { proposedBy: course.professorId }),
     });
   }
 
@@ -221,8 +228,8 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     if (entry.status === 'PROPOSED') return { result: 'proposed' };
     if (entry.status === 'REJECTED') return { result: 'rejected' };
     if (entry.status === 'REVOKED') return { result: 'revoked', certificate };
-    if (!certificate.parts?.length) return { result: 'valid', certificate };
-    // Un programa registrado sin la firma del rectorado no vale, aunque la huella coincida.
+    if (!needsApproval(certificate)) return { result: 'valid', certificate };
+    // Si se registró sin la firma del rectorado, no vale, aunque la huella coincida.
     if (!entry.approvedAt) return { result: 'unapproved' };
 
     // Un programa vale lo que valen sus cursos: si uno se revoca después, hay que avisarlo.

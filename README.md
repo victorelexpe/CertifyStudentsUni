@@ -19,7 +19,7 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Como **ana.garcia**, crea un enlace en «Certificados» → «Compartir certificados» y ábrelo como lo vería una empresa. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados. En «Visualización de datos» tiene por aprobar un cambio en los datos académicos, y en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Como **ana.garcia**, crea un enlace en «Certificados» → «Compartir certificados» y ábrelo como lo vería una empresa. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados. En «Visualización de datos» tiene por aprobar un cambio en los datos académicos, y en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado. Ella tiene además por firmar el certificado de una microcredencial, y **Andrés Molina** decide en la Comisión sobre otra nueva.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
@@ -31,7 +31,7 @@ La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y p
 
 ## Guía de uso
 
-El manual está en la propia web, en `/guide`, en español e inglés y sin necesidad de cuenta. Se abre desde «Guía», en la cabecera, y tiene un apartado para quien comprueba un certificado, otro para el alumnado, el profesorado, la escuela y el rectorado, y preguntas frecuentes.
+El manual está en la propia web, en `/guide`, en español e inglés y sin necesidad de cuenta. Se abre desde «Guía», en la cabecera, y tiene un apartado para quien comprueba un certificado, otro para el alumnado, el profesorado, la escuela, la Comisión y el rectorado, y preguntas frecuentes.
 
 ![Guía de uso](docs/guia.png)
 
@@ -92,10 +92,29 @@ Las personas del rectorado se dan de alta desde el servidor, y necesitan tambié
 
 ```bash
 npm run rectorado -- "Nombre Apellidos" correo@example.com
+npm run rectorado -- --comision "Nombre Apellidos" correo@example.com   # Comisión de Títulos Propios
 npm run rectorado -- --quitar correo@example.com
 ```
 
 Es un reconocimiento propio, no un certificado académico oficial: no lleva notas, y los créditos que muestra describen la carga de trabajo, no son de un título.
+
+### Microcredenciales
+
+Al crear un curso, el profesor elige si es un curso normal o una microcredencial. Una microcredencial tiene menos de 15 ECTS, todos los datos académicos y más controles:
+
+```mermaid
+flowchart LR
+  P[Profesorado<br>la propone] --> S[Escuela<br>la avala] --> C[Comisión de Títulos Propios<br>la aprueba tres años]
+  C --> A[Se publica y<br>admite alumnos] --> E[Profesorado<br>propone cada certificado] --> R[Rectorado<br>lo firma]
+```
+
+- **No se publica antes de aprobarse**: no sale en el catálogo, no admite alumnos, tampoco importados, y no se puede añadir a un programa.
+- **Los certificados llevan lo que aprobó la Comisión.** Un cambio en los datos necesita otra vez el aval y la aprobación; mientras tanto se usa la versión anterior. El nombre y la descripción no cambian desde el aval.
+- **Caduca a los tres años.** La escuela puede pedir la renovación durante el último. Si caduca, no entran alumnos nuevos, pero los matriculados pueden terminar y recibir su certificado.
+- **Nadie decide sobre lo suyo**: la Comisión no puede aprobar una microcredencial que imparte o ha avalado la misma persona.
+- **Doble firma**, como en los programas: sin la del rectorado, la comprobación pública nunca da el certificado por bueno. La fecha de aprobación de la Comisión forma parte de la huella.
+
+Las reglas siguen un resumen de la normativa de formación permanente de la UPM de julio de 2024, pendiente de contrastar con el texto original.
 
 ### Entrar con la cuenta de la universidad
 
@@ -246,7 +265,7 @@ npm run typecheck
 
 | Ruta | Contenido |
 |---|---|
-| `src/app` | Páginas públicas, de alumnado, de profesorado, de escuela, de rectorado y acceso, con sus acciones |
+| `src/app` | Páginas públicas, de alumnado, de profesorado, de escuela, de la Comisión, de rectorado y acceso, con sus acciones |
 | `src/components` | Piezas comunes de la interfaz |
 | `src/access.ts` | Permisos: los comprueba cada página y cada acción |
 | `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, acceso (SAML y Keyrock), Moodle y registro (Fabric o local) |
@@ -254,7 +273,7 @@ npm run typecheck
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |
-| `scripts` | Demo, alta de escuelas y del rectorado, configuración de Keyrock, red de Fabric y servidores de prueba |
+| `scripts` | Demo, alta de escuelas, del rectorado y de la Comisión, configuración de Keyrock, red de Fabric y servidores de prueba |
 
 ## Límites conocidos
 
@@ -263,11 +282,13 @@ npm run typecheck
 - Los alumnos de Moodle se traen cuando el profesor lo pide; no hay sincronización automática. Se relacionan por el correo, que debe ser el mismo en ambos sitios.
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
 - Aquí un mismo servidor guarda las claves de la escuela y del rectorado. La doble firma protege de errores y abusos de las personas, pero no de quien controle ese servidor: para eso, el rectorado tendría que firmar desde uno propio.
-- La fecha de emisión de un certificado de programa es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.
+- La fecha de emisión de un certificado de programa o de microcredencial es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.
 - Las escuelas comparten una sola organización en Fabric: la separación entre ellas la aplica la plataforma, no la blockchain.
 - El nombre confirmado es el que da por bueno un profesor: la plataforma no lo contrasta con el DNI ni con la secretaría.
 - Al borrar la cuenta, el alumno elige entre borrar también sus certificados, y entonces en Fabric solo queda la huella, o conservarlos. Si los conserva, se guardan con su nombre y el identificador de su cuenta de acceso, el profesor los puede revocar y el alumno los recupera si vuelve a entrar.
-- La aprobación de los datos académicos es un control interno de la escuela. Una microcredencial oficial necesita además que la universidad la apruebe según su normativa y aplique su sistema de garantía de calidad; la plataforma no lo comprueba.
+- En un curso normal, la aprobación de los datos académicos es un control interno de la escuela.
+- Las reglas de las microcredenciales salen de un resumen de la normativa de la UPM, no del texto original, y los tres cursos de vigencia se cuentan como tres años desde la aprobación. La plataforma registra el aval y la aprobación, pero no comprueba la memoria académica y económica, el profesorado ni el sistema de calidad. Una microcredencial solo es oficial si la UPM la aprueba y la inscribe en su registro.
+- La Comisión aprueba dentro de la plataforma: su decisión no se firma en Fabric, aunque su fecha queda en la huella de cada certificado.
 - Una credencial digital de programa solo indica si se ha revocado el propio programa. Si se revoca uno de sus cursos, el aviso está en la página pública.
 - El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.
 - Una credencial digital ya descargada sigue siendo válida aunque el alumno borre su cuenta, porque no depende de la base de datos.

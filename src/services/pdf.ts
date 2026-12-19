@@ -103,7 +103,7 @@ export async function renderCertificate(certificate: Certificate, { verifyUrl, d
   doc.restore();
   doc.endMarkedContent();
   tag('H1', () => doc.font(SERIF).fontSize(27).fillColor('#ffffff')
-    .text(t('Certificado de finalización'), 34, 42, { width: band - 60, lineGap: -3 }));
+    .text(certificate.authorisedAt ? t('Microcredencial') : t('Certificado de finalización'), 34, 42, { width: band - 60, lineGap: -3 }));
 
   const { school } = certificate;
   if (school) {
@@ -154,7 +154,7 @@ export async function renderCertificate(certificate: Certificate, { verifyUrl, d
   }
   if (learning) {
     tag('P', () => {
-      y = fitted(doc, factsOf(learning, texts, learningApprovedAt), { x, y: y + (program ? 6 : 12), width: column, lines: 1, size: 11, min: 8, face: SANS, color: BLACK });
+      y = fitted(doc, factsOf(learning, texts, learningApprovedAt, certificate.authorisedAt), { x, y: y + (program ? 6 : 12), width: column, lines: 1, size: 11, min: 8, face: SANS, color: BLACK });
     });
   }
   // Solo en el hueco que quede sobre el sol: la lista completa está en la página de comprobación.

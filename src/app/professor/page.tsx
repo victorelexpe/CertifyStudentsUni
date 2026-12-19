@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireProfessor } from '@/access';
 import { getTexts, titled } from '@/i18n/server';
-import { reviewOf } from '@/learning';
+import { isOpen, reviewOf } from '@/learning';
 import { Certificate, Course, Enrollment, Student } from '@/models';
 import { teaches, withSchools } from '@/services/staff';
 
@@ -15,7 +15,7 @@ export default async function Courses() {
   const inCourses = { courseId: { $in: courses.map(({ _id }) => _id) } };
   const [enrollments, issued] = await Promise.all([
     Enrollment.find(inCourses).lean(),
-    Certificate.find({ ...inCourses, status: 'issued' }).lean(),
+    Certificate.find({ ...inCourses, status: { $in: ['issued', 'proposed'] } }).lean(),
   ]);
   const certified = new Set(issued.map(({ courseId, studentId }) => `${courseId} ${studentId}`));
   const asking = new Set(await Student.distinct('_id', {
@@ -42,12 +42,14 @@ export default async function Courses() {
             return (
               <article key={String(_id)} className="panel curso">
                 <h2><Link href={`/professor/courses/${_id}`}>{name}</Link></h2>
+                {course.micro && <p className="nota">{t('Microcredencial')}</p>}
                 <p>{description}</p>
                 {memberships.length > 1 && school && <p className="nota">{school.name}</p>}
                 <div className="pie-panel">
                   <span>{plural(enrolled.length, 'alumno', 'alumnos')}, {plural(tasks, 'tarea', 'tareas')}</span>
                   {requests > 0 && <span className="estado">{plural(requests, 'nombre por revisar', 'nombres por revisar')}</span>}
                   {reviewOf(course) === 'returned' && <span className="estado">{t('Datos académicos devueltos')}</span>}
+                  {!isOpen(course) && reviewOf(course) !== 'returned' && <span className="estado">{course.authorised ? t('Caducada') : t('Pendiente de aprobar')}</span>}
                   {waiting > 0 && <span className="estado">{t('{count} por emitir', { count: waiting })}</span>}
                 </div>
               </article>

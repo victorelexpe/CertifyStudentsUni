@@ -10,7 +10,8 @@ export interface School { _id: Id; code: string; name: string; degrees: Degree[]
 export interface Staff {
   _id: Id; schoolId: Id; email: string; name: string; manager: boolean; userId?: string; addedBy?: string;
 }
-export interface Approver { _id: Id; email: string; name: string; userId?: string }
+/** Rectorado, que firma certificados, o Comisión de Títulos Propios, que aprueba microcredenciales. */
+export interface Approver { _id: Id; email: string; name: string; userId?: string; commission?: boolean }
 export interface Student {
   _id: string; username: string; email: string; displayName?: string; degreeId?: Id;
   nameConfirmed?: boolean; nameRequest?: { name: string; rejected?: boolean };
@@ -26,7 +27,10 @@ export interface Learning {
 export interface Course {
   _id: Id; name: string; description: string; website?: string; tasks: number;
   learning?: Learning; // los que propone el profesor; los certificados solo llevan los aprobados
-  learningSentAt?: Date; learningReturned?: string; approved?: { learning: Learning; by: string; at: Date };
+  learningSentAt?: Date; learningReturned?: string; approved?: { learning: Learning; by: string; byId?: string; at: Date };
+  micro?: boolean; // microcredencial: además de la escuela, la aprueba la Comisión, y solo por un tiempo
+  authorised?: { learning: Learning; endorsedAt: Date; by: string; at: Date; until: Date };
+  renewalAt?: Date; returnedByCommission?: boolean;
   schoolId?: Id; degreeIds: Id[]; professorId: string; professorName: string;
   moodle?: { id: number; name: string; syncedAt: Date }; // curso de Moodle del que salen los alumnos y su avance
 }
@@ -44,6 +48,7 @@ export interface Diploma {
   studentName: string; courseName: string; courseDescription: string; professorName: string;
   school?: string; parts?: { courseName: string }[]; issuedAt?: Date; hash?: string; status?: CertificateStatus;
   learning?: Learning; learningApprovedAt?: Date; // sin fecha, los declaró el profesor y la escuela no los revisó
+  authorisedAt?: Date; // solo en las microcredenciales: cuándo la aprobó la Comisión
 }
 export interface Certificate extends Diploma {
   _id: string; studentId: string; courseId: Id; completedTasks: number; parts: Part[];
@@ -53,7 +58,8 @@ export interface Certificate extends Diploma {
 }
 
 export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'synced' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked' | 'renamed'
-  | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected' | 'detailsApproved' | 'detailsReturned';
+  | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected' | 'detailsApproved' | 'detailsReturned'
+  | 'authorised' | 'microReturned' | 'renewalAsked';
 export interface Activity {
   _id: Id; courseId: Id; action: Action; professorName?: string; studentId?: string; certificateId?: string;
   from?: number; to?: number; at: Date;

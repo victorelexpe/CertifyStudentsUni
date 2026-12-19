@@ -16,14 +16,14 @@ export default async function Rectorate() {
   return (
     <div className="pagina">
       <h1>{t('Rectorado')}</h1>
-      <p className="entrada">{t('Las escuelas proponen los certificados de programa. Solo son válidos con tu aprobación.')}</p>
+      <p className="entrada">{t('Aquí llegan los certificados de programa y de microcredencial. Solo son válidos con tu aprobación.')}</p>
       {proposed.length > 0 ? (
         <div className="panel clase">
-          <Table head={[t('Alumno'), t('Programa'), t('Propuesto por'), t('Decisión')]}>
+          <Table head={[t('Alumno'), t('Certificado'), t('Propuesto por'), t('Decisión')]}>
             {proposed.map(({ _id, studentName, courseName, parts, professorName, school, issuedAt }) => (
               <tr key={_id}>
                 <th scope="row">{studentName}</th>
-                <td>{courseName}<br /><span className="nota">{plural(parts.length, 'curso', 'cursos')}</span></td>
+                <td>{courseName}<br /><span className="nota">{parts.length ? t('Programa de {courses}', { courses: plural(parts.length, 'curso', 'cursos') }) : t('Microcredencial')}</span></td>
                 <td>{professorName}<br /><span className="nota">{school}, {date(issuedAt)}</span></td>
                 <td><Link className="boton" href={`/rectorate/${_id}`}>{t('Revisar')}<span className="oculto">: {studentName}, {courseName}</span></Link></td>
               </tr>
@@ -35,7 +35,7 @@ export default async function Rectorate() {
         <>
           <h2 className="apartado">{t('Últimas decisiones')}</h2>
           <div className="panel clase">
-            <Table head={[t('Alumno'), t('Programa'), t('Decisión'), t('Hecho por')]}>
+            <Table head={[t('Alumno'), t('Certificado'), t('Decisión'), t('Hecho por')]}>
               {decided.map(({ _id, studentName, courseName, school, status, revocationReason, approverName, decidedAt }) => (
                 <tr key={_id}>
                   <th scope="row">{studentName}</th>
@@ -47,7 +47,7 @@ export default async function Rectorate() {
                         <span className="nota">{t('Motivo: {reason}', { reason: revocationReason ?? '' })}</span>
                       </>
                     ) : <Link href={`/verify/${_id}`}>{t('Aprobado')}</Link>}
-                    {status === 'revoked' && <><br /><span className="nota">{t('Revocado después por la escuela')}</span></>}
+                    {status === 'revoked' && <><br /><span className="nota">{t('Revocado después')}</span></>}
                   </td>
                   <td>{approverName}<br /><span className="nota">{decidedAt && date(decidedAt)}</span></td>
                 </tr>

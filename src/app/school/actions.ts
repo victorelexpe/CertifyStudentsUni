@@ -5,9 +5,9 @@ import { attempt, field, fields, flash, issueSelected, onLedger, record, type Ac
 import { container } from '@/container';
 import { AppError } from '@/errors';
 import { Activity, Certificate, Course, Program, School, Staff, Student } from '@/models';
-import { candidatesOf } from '@/services/programs';
-import { reviewOf, stamp } from '@/learning';
-import type { School as SchoolDoc } from '@/types';
+import { candidatesOf, coursesIn } from '@/services/programs';
+import { canRenew, isOpen, reviewOf, stamp } from '@/learning';
+import type { Program as ProgramDoc, School as SchoolDoc } from '@/types';
 import { email, personName, text } from '@/validation';
 
 const managerOf = (form: FormData) => requireManager(field(form, 'schoolId'));
@@ -41,12 +41,31 @@ export async function decideLearning(_: ActionState, form: FormData) {
     const { matchedCount } = await Course.updateOne(
       { _id: course._id, professorId: course.professorId, learningSentAt: course.learningSentAt ?? { $exists: false } },
       accept
-        ? { $set: { approved: { learning: course.learning!, by: managerName, at: new Date() } }, $unset: { learningReturned: 1 } }
-        : { $set: { learningReturned: reason } },
+        ? { $set: { approved: { learning: course.learning!, by: managerName, byId: user.id, at: new Date() } }, $unset: { learningReturned: 1, returnedByCommission: 1 } }
+        : { $set: { learningReturned: reason }, $unset: { returnedByCommission: 1 } },
     );
     if (!matchedCount) throw changed;
     await record(course._id, managerName, [{ action: accept ? 'detailsApproved' : 'detailsReturned' }]);
-    await flash(accept ? 'Datos académicos aprobados. Saldrán en los certificados que se emitan desde ahora.' : 'Datos académicos devueltos al profesor.');
+    await flash(accept && course.micro ? 'Microcredencial avalada. Ahora decide la Comisión.' : accept ? 'Datos académicos aprobados. Saldrán en los certificados que se emitan desde ahora.' : 'Datos académicos devueltos al profesor.');
+    return `/school/${school._id}/courses/${course._id}`;
+  });
+}
+
+/** Pide a la Comisión que renueve una microcredencial que caduca o ha caducado. */
+export async function askRenewal(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { user, school, course, managerName } = await requireSchoolCourse(field(form, 'schoolId'), field(form, 'courseId'));
+    if (course.professorId === user.id) {
+      throw new AppError(403, 'No puedes pedir la renovación de una microcredencial que impartes: debe hacerlo otro responsable.');
+    }
+    if (!canRenew(course)) throw new AppError(409, 'Esta microcredencial no se puede renovar ahora.');
+    const { modifiedCount } = await Course.updateOne(
+      { _id: course._id, 'approved.at': course.approved!.at, renewalAt: { $exists: false } },
+      { $set: { renewalAt: new Date(), 'approved.by': managerName, 'approved.byId': user.id, 'approved.at': new Date() } },
+    );
+    if (!modifiedCount) throw new AppError(409, 'Esta microcredencial no se puede renovar ahora.');
+    await record(course._id, managerName, [{ action: 'renewalAsked' }]);
+    await flash('Renovación solicitada. Ahora decide la Comisión.');
     return `/school/${school._id}/courses/${course._id}`;
   });
 }
@@ -104,8 +123,10 @@ export async function removeDegree(_: ActionState, form: FormData) {
   });
 }
 
-async function programDetails(form: FormData, school: SchoolDoc) {
-  const courses = await Course.find({ schoolId: school._id }).sort('name').lean();
+async function programDetails(form: FormData, school: SchoolDoc, program?: ProgramDoc) {
+  const known = new Set(program && coursesIn([program]).map(String));
+  const courses = (await Course.find({ schoolId: school._id }).sort('name').lean())
+    .filter((course) => isOpen(course) || known.has(String(course._id)));
   const chosen = (kind: string) => courses.filter(({ _id }) => field(form, `course_${_id}`) === kind).map(({ _id }) => _id);
   const [required, optional] = [chosen('required'), chosen('optional')];
   const optionalCount = optional.length ? Number(field(form, 'optionalCount')) : 0;
@@ -138,7 +159,7 @@ export async function createProgram(_: ActionState, form: FormData) {
 export async function editProgram(_: ActionState, form: FormData) {
   return attempt(async () => {
     const { school, program, managerName } = await programOf(form);
-    await Program.updateOne({ _id: program._id }, await programDetails(form, school));
+    await Program.updateOne({ _id: program._id }, await programDetails(form, school, program));
     await record(program._id, managerName, [{ action: 'programEdited' }]);
     await flash('Programa actualizado. Los certificados ya emitidos no cambian.');
     return `/school/${school._id}/programs/${program._id}`;

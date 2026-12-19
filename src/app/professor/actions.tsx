@@ -4,21 +4,24 @@ import { requireCourse, requireProfessor } from '@/access';
 import { attempt, field, fields, flash, issueSelected, onLedger, record, type ActionState } from '@/actions';
 import { container } from '@/container';
 import { AppError } from '@/errors';
-import { sameLearning, stamp } from '@/learning';
+import { inUse, sameLearning, stamp } from '@/learning';
 import { Certificate, Course, Enrollment, Invitation, Student } from '@/models';
 import { resolveRequest } from '@/services/names';
 import { tasksDone } from '@/services/moodle';
 import { checkRows, classOf, importRoster, previewRoster, readRoster } from '@/services/roster';
-import type { School } from '@/types';
+import type { Course as CourseDoc, School } from '@/types';
 import { learning, taskCount, text, website } from '@/validation';
 import { MoodleSource } from './MoodleSource';
 import { RosterPreview, RosterSource } from './RosterForm';
 
-const courseDetails = (form: FormData) => ({
-  name: text(form.get('name'), 'Nombre', 120),
-  description: text(form.get('description'), 'Descripción', 300),
+/** El nombre y la descripción de una microcredencial no cambian desde que la escuela la avala. */
+const isLocked = (course?: CourseDoc) => Boolean(course?.micro && (course.approved || course.authorised));
+
+const courseDetails = (form: FormData, course?: CourseDoc) => ({
+  name: isLocked(course) ? course!.name : text(form.get('name'), 'Nombre', 120),
+  description: isLocked(course) ? course!.description : text(form.get('description'), 'Descripción', 300),
   website: website(form.get('website')),
-  learning: learning(form),
+  learning: learning(form, course ? course.micro : field(form, 'kind') === 'micro'),
 });
 
 /** Carreras marcadas en el formulario; solo valen las de la escuela del curso. */
@@ -40,6 +43,7 @@ export async function createCourse(_: ActionState, form: FormData) {
     const details = courseDetails(form);
     const course = await Course.create({
       ...details,
+      ...(field(form, 'kind') === 'micro' && { micro: true }),
       ...(details.learning && { learningSentAt: new Date() }),
       tasks: taskCount(form.get('tasks')),
       schoolId: membership.school._id,
@@ -55,7 +59,7 @@ export async function createCourse(_: ActionState, form: FormData) {
 export async function editCourse(_: ActionState, form: FormData) {
   return attempt(async () => {
     const { course, staffName } = await courseOf(form);
-    const changes = { ...courseDetails(form), degreeIds: chosenDegrees(form, course.school) };
+    const changes = { ...courseDetails(form, course), degreeIds: chosenDegrees(form, course.school) };
     const tasks = form.has('tasks') ? taskCount(form.get('tasks')) : course.tasks;
     if (tasks !== course.tasks) {
       const top = await Enrollment.findOne({ courseId: course._id }).sort('-completedTasks').lean();
@@ -67,10 +71,11 @@ export async function editCourse(_: ActionState, form: FormData) {
       }
     }
     // Los datos académicos nuevos vuelven a revisión. La versión aprobada sigue en uso, salvo que se quiten.
-    const resent = changes.learning && !sameLearning(changes.learning, course.learning);
+    const renamed = course.micro && (changes.name !== course.name || changes.description !== course.description);
+    const resent = changes.learning && (renamed || !sameLearning(changes.learning, course.learning));
     await Course.updateOne({ _id: course._id }, {
       $set: { ...changes, tasks, ...(resent && { learningSentAt: new Date() }) },
-      ...(resent && { $unset: { learningReturned: 1 } }),
+      ...(resent && { $unset: { learningReturned: 1, returnedByCommission: 1 } }),
       ...(!changes.learning && { $unset: { learning: 1, learningSentAt: 1, learningReturned: 1, approved: 1 } }),
     });
     await record(course._id, staffName, [{ action: 'edited' }]);
@@ -116,7 +121,8 @@ export async function issueCertificates(_: ActionState, form: FormData) {
     const { course, staffName } = await courseOf(form);
     const selected = fields(form, 'student');
     if (!selected.length) throw new AppError(400, 'Marca al menos un alumno.');
-    if (form.has('approvedAt') && field(form, 'approvedAt') !== stamp(course.approved?.at)) {
+    const details = inUse(course);
+    if (form.has('approvedAt') && field(form, 'approvedAt') !== stamp(details?.authorisedAt ?? details?.learningApprovedAt)) {
       throw new AppError(409, 'La escuela ha aprobado otros datos académicos mientras revisabas. Vuelve a abrir esta página.');
     }
     const chosen = new Map((await classOf(course._id)).filter(({ student }) => selected.includes(student._id))
@@ -126,7 +132,7 @@ export async function issueCertificates(_: ActionState, form: FormData) {
       // El profesor acaba de revisar el nombre: queda confirmado.
       await Student.updateOne({ _id: student._id, displayName: student.displayName }, { nameConfirmed: true });
       return certificate;
-    });
+    }, course.micro ? 'proposed' : 'issued');
     await record(course._id, staffName, entries);
     return `/professor/courses/${course._id}`;
   });

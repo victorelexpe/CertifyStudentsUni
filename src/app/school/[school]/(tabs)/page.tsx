@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requireManager } from '@/access';
 import { Table } from '@/components/Table';
 import { getTexts } from '@/i18n/server';
-import { reviewOf } from '@/learning';
+import { canRenew, reviewOf } from '@/learning';
 import { Certificate, Course, Enrollment } from '@/models';
 import { withSchools } from '@/services/staff';
 
@@ -26,6 +26,7 @@ export default async function SchoolCourses({ params, searchParams }: PageProps<
   const degree = school.degrees.find(({ _id }) => String(_id) === asked);
   const shown = courses.filter(({ degrees }) => !degree || degrees.some(({ _id }) => _id.equals(degree._id)));
   const toReview = new Set(courses.filter((course) => reviewOf(course) === 'pending').map(({ _id }) => _id));
+  const toRenew = new Set(courses.filter(canRenew).map(({ _id }) => _id));
   const base = `/school/${school._id}`;
   return (
     <section className="panel clase">
@@ -47,12 +48,14 @@ export default async function SchoolCourses({ params, searchParams }: PageProps<
       </div>
       {shown.length > 0 ? (
         <Table head={[t('Curso'), t('Profesor'), t('Alumnos'), t('Certificados')]}>
-          {shown.map(({ _id, name, degrees, professorName }) => (
+          {shown.map(({ _id, name, degrees, professorName, micro }) => (
             <tr key={String(_id)}>
               <th scope="row">
                 <Link href={`${base}/courses/${_id}`}>{name}</Link>
+                {micro && <span>{t('Microcredencial')}</span>}
                 {degrees.map((item) => <span key={String(item._id)}>{item.name}</span>)}
                 {toReview.has(_id) && <span><b className="estado">{t('Datos por aprobar')}</b></span>}
+                {toRenew.has(_id) && <span><b className="estado">{t('Hay que renovarla')}</b></span>}
               </th>
               <td>{professorName}</td>
               <td>{plural(enrollments.filter(({ courseId }) => courseId.equals(_id)).length, 'alumno', 'alumnos')}</td>

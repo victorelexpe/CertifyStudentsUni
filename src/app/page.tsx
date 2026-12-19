@@ -30,7 +30,9 @@ const EXAMPLE_HASH = createHash('sha256').update(EXAMPLE.studentName).digest('he
 async function homeOf({ id, role }: User) {
   if (role === 'student') return '/student';
   if ((await membershipsOf(id)).some(({ manager }) => manager)) return '/school';
-  return await Approver.exists({ userId: id }) ? '/rectorate' : '/professor';
+  const approver = await Approver.findOne({ userId: id }).lean();
+  if (approver) return approver.commission ? '/commission' : '/rectorate';
+  return '/professor';
 }
 
 export default async function Home() {
@@ -54,10 +56,10 @@ export default async function Home() {
         <section className="acceso" id="entrar">
           <div><h2>{t('Prueba la plataforma')}</h2><p>{t('Elige una cuenta de ejemplo. No necesitas contraseña.')}</p></div>
           <ActionForm action={enterDemo}>
-            {demoUsers.map(({ id, username, role, manager, approver }) => (
+            {demoUsers.map(({ id, username, role, manager, approver, commission }) => (
               <button key={id} name="userId" value={id}>
                 <b>{username}</b>
-                <span>{manager ? t('Responsable') : approver ? t('Rectorado') : role === 'professor' ? t('Profesorado') : t('Alumnado')}</span>
+                <span>{manager ? t('Responsable') : commission ? t('Comisión') : approver ? t('Rectorado') : role === 'professor' ? t('Profesorado') : t('Alumnado')}</span>
               </button>
             ))}
           </ActionForm>
@@ -74,7 +76,7 @@ export default async function Home() {
           </div>
           <div>
             <h3>{t('Profesorado')}</h3>
-            <p>{t('Importa la clase, anota el avance y revisa cada certificado antes de emitirlo.')}</p>
+            <p>{t('Crea cursos y microcredenciales, importa la clase, anota el avance y revisa cada certificado antes de emitirlo.')}</p>
             <Link href="/guide#teachers">{t('Guía para el profesorado')}</Link>
           </div>
           <div>
@@ -83,9 +85,9 @@ export default async function Home() {
             <Link href="/guide#schools">{t('Guía para la escuela')}</Link>
           </div>
           <div>
-            <h3>{t('Rectorado')}</h3>
-            <p>{t('Da la segunda firma a los certificados de programa. Sin ella no son válidos.')}</p>
-            <Link href="/guide#rectorate">{t('Guía para el rectorado')}</Link>
+            <h3>{t('Comisión y rectorado')}</h3>
+            <p>{t('La Comisión aprueba cada microcredencial antes de publicarla. El rectorado firma sus certificados y los de programa.')}</p>
+            <Link href="/guide#commission">{t('Guía para la Comisión y el rectorado')}</Link>
           </div>
         </div>
       </section>

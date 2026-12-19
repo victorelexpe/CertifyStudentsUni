@@ -30,7 +30,12 @@ export const requireProfessor = cache(async () => {
 
 export const requireApprover = cache(async () => {
   const user = await requireUser('professor');
-  return await Approver.findOne({ userId: user.id }).lean() ?? notFound();
+  return await Approver.findOne({ userId: user.id, commission: { $ne: true } }).lean() ?? notFound();
+});
+
+export const requireCommission = cache(async () => {
+  const user = await requireUser('professor');
+  return await Approver.findOne({ userId: user.id, commission: true }).lean() ?? notFound();
 });
 
 /** El curso, solo para quien lo imparte. */

@@ -182,7 +182,7 @@ progress::-moz-progress-bar { background: var(--azul); }
 .acceso { display: grid; grid-template-columns: 5fr 7fr; gap: 20px 64px; align-items: center; padding: 32px var(--lado); background: #fff; }
 .acceso h2, .como h2 { font-size: 24px; }
 .acceso p { color: var(--gris); }
-.acceso form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.acceso form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .acceso button { padding: 12px 14px; border: 1px solid var(--borde); border-radius: 3px; background: #fff; text-align: left; }
 .acceso button:hover { border-color: var(--azul); background: #e4edf6; }
 .acceso b { display: block; color: var(--azul); overflow-wrap: anywhere; }
@@ -226,6 +226,7 @@ progress::-moz-progress-bar { background: var(--azul); }
 .nombre-form label { display: block; margin-bottom: 6px; color: var(--tinta); font-weight: 650; }
 .cuenta { margin-top: 48px; max-width: 620px; }
 .peligro .boton { margin-top: 14px; }
+.decision .boton, .peligro .boton { white-space: normal; }
 .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 40px 32px; margin-top: 28px; }
 .galeria article > p { margin-top: 16px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 10px; }

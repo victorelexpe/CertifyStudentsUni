@@ -22,10 +22,12 @@ export async function generateMetadata({ params }: PageProps<'/professor/courses
 export default async function Course({ params }: PageProps<'/professor/courses/[id]'>) {
   const { course } = await requireCourse((await params).id);
   const { t, plural } = await getTexts();
-  const [students, active, waiting] = await Promise.all([
+  const micro = Boolean(course.micro);
+  const [students, active, waiting, rejections] = await Promise.all([
     classOf(course._id),
     Certificate.find({ courseId: course._id, active: true }).lean(),
     Invitation.countDocuments({ courseId: course._id }),
+    Certificate.find({ courseId: course._id, status: 'rejected' }).sort('decidedAt').lean(),
   ]);
   const rows = students.map((row) => {
     const certificate = active.find(({ studentId }) => studentId === row.student._id);
@@ -33,14 +35,17 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
       ...row,
       issued: certificate?.status === 'issued' ? certificate : null,
       pending: certificate?.status === 'pending',
+      proposed: certificate?.status === 'proposed',
+      rejected: certificate ? undefined : rejections.findLast(({ studentId }) => studentId === row.student._id),
       finished: row.completedTasks >= course.tasks,
     };
   });
   const kept = active.filter(({ status, studentId }) => status === 'issued' && !students.some(({ student }) => student._id === studentId));
   const requests = students.flatMap(({ student }) => (
     student.nameRequest && !student.nameRequest.rejected ? [{ student, name: student.nameRequest.name }] : []));
-  const ready = rows.filter(({ finished, issued }) => finished && !issued).length;
-  const editable = rows.some(({ issued, pending }) => !issued && !pending);
+  const canIssue = !micro || Boolean(course.authorised);
+  const ready = canIssue ? rows.filter(({ finished, issued, proposed }) => finished && !issued && !proposed).length : 0;
+  const editable = rows.some(({ issued, pending, proposed }) => !issued && !pending && !proposed);
   const base = `/professor/courses/${course._id}`;
   return (
     <div className="pagina">
@@ -48,11 +53,12 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
       <div className="titular">
         <div>
           <h1>{course.name}</h1>
+          {micro && <p className="nota">{t('Microcredencial')}</p>}
           <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>
         </div>
         <nav className="acciones" aria-label={t('Opciones del curso')}>
-          {container().moodle && <Link className="boton segundo" href={`${base}/moodle`}>{t('Traer de Moodle')}</Link>}
-          <Link className="boton segundo" href={`${base}/import`}>{t('Importar alumnos')}</Link>
+          {canIssue && container().moodle && <Link className="boton segundo" href={`${base}/moodle`}>{t('Traer de Moodle')}</Link>}
+          {canIssue && <Link className="boton segundo" href={`${base}/import`}>{t('Importar alumnos')}</Link>}
           <Link className="boton segundo" href={`${base}/activity`}>{t('Historial')}</Link>
           <Link className="boton segundo" href={`${base}/edit`}>{t('Editar curso')}</Link>
         </nav>
@@ -88,27 +94,30 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
           <Form id="emitir" action={`${base}/issue`}>{null}</Form>
           <section className="panel clase">
             <NotebookBar unsaved={t('Hay cambios sin guardar.')} save={editable ? t('Guardar progreso') : undefined}
-              review={ready ? t('Revisar y emitir') : undefined}>
+              review={ready ? (micro ? t('Revisar y proponer') : t('Revisar y emitir')) : undefined}>
               <b>{plural(rows.length, 'alumno', 'alumnos')}</b>{' '}
-              {t('{ready} por emitir, {issued} con certificado', { ready, issued: rows.filter(({ issued }) => issued).length })}
+              {t(micro ? '{ready} por proponer, {issued} con certificado' : '{ready} por emitir, {issued} con certificado', { ready, issued: rows.filter(({ issued }) => issued).length })}
             </NotebookBar>
             <Table head={[t('Alumno'), t('Tareas completadas'), t('Certificado')]}>
-              {rows.map(({ id, student, completedTasks, issued, pending, finished }) => (
+              {rows.map(({ id, student, completedTasks, issued, pending, proposed, rejected, finished }) => (
                 <tr key={id}>
                   <th scope="row">{student.displayName}<span>{student.email}</span></th>
                   <td>
-                    {issued || pending
+                    {issued || pending || proposed
                       ? <Tasks done={completedTasks} total={course.tasks} />
                       : <Progress id={id} name={student.displayName ?? ''} done={completedTasks} total={course.tasks} />}
                   </td>
                   <td>
                     {issued ? (
                       <IssuedCertificate certificate={issued} revoke={revokeCertificate} hidden={{ courseId: String(course._id) }} />
-                    ) : finished ? (
+                    ) : proposed ? <span className="estado">{t('Pendiente del rectorado')}</span> : finished && canIssue ? (
+                      <>
+                      {rejected && <p className="alerta">{t('Rechazado por el rectorado. Motivo: {reason}', { reason: rejected.revocationReason ?? '' })}</p>}
                       <label className="marcar">
-                        <input type="checkbox" form="emitir" name="student" value={student._id} defaultChecked /> {pending ? t('Falta registrarlo') : t('Listo para emitir')}
+                        <input type="checkbox" form="emitir" name="student" value={student._id} defaultChecked /> {pending ? t('Falta registrarlo') : micro ? t('Listo para proponer') : t('Listo para emitir')}
                       </label>
-                    ) : <span className="nota">{t('En curso')}</span>}
+                      </>
+                    ) : <span className="nota">{finished ? t('Pendiente de emitir') : t('En curso')}</span>}
                   </td>
                 </tr>
               ))}

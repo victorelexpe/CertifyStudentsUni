@@ -21,9 +21,13 @@ const ACTIONS: Record<Action, string> = {
   rejected: 'Rechazado por el rectorado',
   detailsApproved: 'Datos académicos aprobados',
   detailsReturned: 'Datos académicos devueltos',
+  authorised: 'Microcredencial aprobada por la Comisión',
+  microReturned: 'Microcredencial devuelta por la Comisión',
+  renewalAsked: 'Renovación solicitada',
 };
 const NO_STUDENT: Action[] = [
   'created', 'edited', 'assigned', 'imported', 'synced', 'programCreated', 'programEdited', 'detailsApproved', 'detailsReturned',
+  'authorised', 'microReturned', 'renewalAsked',
 ];
 
 /** Página pedida, dentro de límites razonables. */

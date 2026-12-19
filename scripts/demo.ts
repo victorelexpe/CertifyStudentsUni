@@ -36,6 +36,7 @@ async function seed() {
     { schoolId: telecom._id, email: 'javier.soto@example.com', name: 'Javier Soto', userId: 'demo-profesor' },
   ]);
   await Approver.create({ email: 'isabel.montes@example.com', name: 'Isabel Montes', userId: 'demo-rectorado' });
+  await Approver.create({ email: 'andres.molina@example.com', name: 'Andrés Molina', userId: 'demo-comision', commission: true });
   const [computing, data] = informatics.degrees;
   const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
   const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
@@ -55,6 +56,21 @@ async function seed() {
     const by = course === signals ? 'Alberto Reyes' : addedBy;
     await course.set({ learningSentAt: approvedAt, approved: { learning: course.toObject().learning!, by, at: approvedAt } }).save();
   }
+  // Dos microcredenciales: una ya aprobada por la Comisión y otra que espera su decisión.
+  const until = new Date(approvedAt);
+  until.setFullYear(until.getFullYear() + 3);
+  const [ethics, pending] = await Course.create([
+    { ...carmen, micro: true, degreeIds: [computing._id, data._id], name: 'Ética de la inteligencia artificial', description: 'Riesgos y obligaciones al usar sistemas automáticos.', website: 'https://example.com/etica', tasks: 3,
+      learning: { hours: 50, ects: 2, level: 6, mode: 'online', assessment: 'Dos casos prácticos y un informe', outcomes: ['Detectar sesgos en un sistema automático', 'Aplicar el Reglamento europeo de IA', 'Redactar una evaluación de riesgos'] } },
+    { ...carmen, micro: true, degreeIds: [computing._id], name: 'Desarrollo web accesible', description: 'Páginas que puede usar cualquier persona.', website: 'https://example.com/accesible', tasks: 4,
+      learning: { hours: 100, ects: 4, level: 6, mode: 'blended', assessment: 'Proyecto y revisión con usuarios', outcomes: ['Aplicar las WCAG 2.2', 'Probar una web con lector de pantalla'] } },
+  ], { ordered: true });
+  for (const course of [ethics, pending]) {
+    await course.set({ learningSentAt: approvedAt, approved: { learning: course.toObject().learning!, by: addedBy, byId: 'demo-responsable', at: approvedAt } }).save();
+  }
+  await ethics.set({ authorised: {
+    learning: ethics.toObject().learning!, endorsedAt: approvedAt, by: 'Andrés Molina', at: approvedAt, until,
+  } }).save();
   const people = [
     ['demo-ana', 'ana.garcia', 'Ana García López'],
     ['demo-luis', 'luis.martin', 'Luis Martín Peña'],
@@ -98,6 +114,20 @@ async function seed() {
       { ...key, action: 'issued', professorName, certificateId: certificate?._id },
     ]);
   }
+  // Marta ha terminado la microcredencial y su certificado espera la firma del rectorado.
+  const finished = { studentId: marta._id, courseId: ethics._id };
+  const enrollment = await Enrollment.create({ ...finished, completedTasks: ethics.tasks });
+  const proposed = await service.issue({ student: marta, course: { ...ethics.toObject(), school: informatics }, enrollment });
+  await Enrollment.create({ studentId: students[1]._id, courseId: ethics._id, completedTasks: ethics.tasks });
+  await record([
+    { courseId: ethics._id, action: 'created', professorName },
+    { courseId: ethics._id, action: 'detailsApproved', professorName: addedBy },
+    { courseId: ethics._id, action: 'authorised', professorName: 'Andrés Molina' },
+    { courseId: pending._id, action: 'created', professorName },
+    { courseId: pending._id, action: 'detailsApproved', professorName: addedBy },
+    { ...finished, action: 'enrolled' },
+    { ...finished, action: 'proposed', professorName, certificateId: proposed?._id },
+  ]);
   // Después Carmen ha ampliado uno de ellos: Elena lo tiene por revisar.
   await charts.set({ learningSentAt: new Date(), 'learning.hours': 75, 'learning.ects': 3 }).save();
   await record([{ courseId: charts._id, action: 'edited', professorName }]);
