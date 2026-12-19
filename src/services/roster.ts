@@ -2,10 +2,13 @@ import type { Types } from 'mongoose';
 import { Activity, Enrollment, Invitation, Student } from '../models/index.ts';
 import type { Course, Student as StudentDoc, User } from '../types.ts';
 import { personName, isEmail } from '../validation.ts';
+import { confirmedAmong, confirmFromList } from './names.ts';
 import { AppError } from '../errors.ts';
 
 export interface RosterRow { email: string; name: string; problem?: string }
-export interface PreviewRow extends RosterRow { state: 'error' | 'enrolled' | 'ready' | 'waiting' | 'invite'; student?: StudentDoc }
+export interface PreviewRow extends RosterRow {
+  state: 'error' | 'enrolled' | 'confirm' | 'ready' | 'waiting' | 'invite'; student?: StudentDoc; confirmed?: boolean;
+}
 type CourseId = Pick<Course, '_id'>;
 
 const MAX_ROWS = 500;
@@ -86,13 +89,17 @@ export async function previewRoster(course: CourseId, source: unknown): Promise<
   const enrolled = new Set((await Enrollment.find({
     courseId: course._id, studentId: { $in: students.map(({ _id }) => _id) },
   }).lean()).map(({ studentId }) => studentId));
+  const confirmed = await confirmedAmong(students);
   const byEmail = new Map(students.map((student) => [student.email.toLowerCase(), student]));
   const waiting = new Set(invited.map(({ email }) => email));
   return rows.map((row): PreviewRow => {
     if (row.problem) return { ...row, state: 'error' };
     const student = byEmail.get(row.email);
-    if (student && enrolled.has(student._id)) return { ...row, state: 'enrolled' };
-    if (student) return { ...row, state: 'ready', student };
+    if (student) {
+      const known = { ...row, student, confirmed: confirmed.has(student._id) };
+      if (!enrolled.has(student._id)) return { ...known, state: 'ready' };
+      return { ...known, state: known.confirmed ? 'enrolled' : 'confirm' };
+    }
     return { ...row, state: waiting.has(row.email) ? 'waiting' : 'invite' };
   });
 }
@@ -107,11 +114,10 @@ export async function enroll(studentId: string, courseId: Types.ObjectId, profes
 
 export async function importRoster(course: CourseId, source: unknown, professorName: string) {
   const rows = await previewRoster(course, source);
-  const result = { enrolled: 0, invited: 0 };
+  const result = { enrolled: 0, invited: 0, confirmed: 0 };
   for (const { state, student, email, name } of rows) {
-    if (state === 'ready' && student) {
-      // El nombre que el alumno ya haya escrito prevalece sobre el de la lista.
-      await Student.updateOne({ _id: student._id, displayName: null as never }, { displayName: name });
+    if (student && (state === 'ready' || state === 'confirm')) {
+      if (await confirmFromList(student, name) && state === 'confirm') result.confirmed += 1;
       if (await enroll(student._id, course._id, professorName)) result.enrolled += 1;
     } else if (state === 'invite') {
       const key = { courseId: course._id, email };
@@ -131,7 +137,8 @@ export async function acceptInvitations({ id, email }: User) {
   const invitations = await Invitation.find({ email: email.toLowerCase() }).populate<{ courseId: Course | null }>('courseId').lean();
   for (const { _id, courseId: course, name } of invitations) {
     if (course) {
-      await Student.updateOne({ _id: id, displayName: null as never }, { displayName: name });
+      const student = await Student.findById(id).lean();
+      if (student) await confirmFromList(student, name);
       await enroll(id, course._id, course.professorName);
     }
     await Invitation.deleteOne({ _id });

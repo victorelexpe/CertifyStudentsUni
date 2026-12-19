@@ -55,7 +55,8 @@ export function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const security = securityHeaders(nonce);
-  if (url.pathname.startsWith('/verify/')) {
+  const checksFile = request.method === 'POST' && (url.pathname === '/' || url.pathname === '/verify');
+  if (checksFile || url.pathname.startsWith('/verify/') || url.pathname.startsWith('/share/')) {
     // El último valor lo añade el servidor más cercano; los anteriores los puede inventar quien llama.
     const address = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? '';
     if (tooMany(address)) {

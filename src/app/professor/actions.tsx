@@ -4,7 +4,8 @@ import { requireCourse, requireProfessor } from '@/access';
 import { attempt, field, fields, flash, issueSelected, onLedger, record, type ActionState } from '@/actions';
 import { container } from '@/container';
 import { AppError } from '@/errors';
-import { Certificate, Course, Enrollment, Invitation } from '@/models';
+import { Certificate, Course, Enrollment, Invitation, Student } from '@/models';
+import { resolveRequest } from '@/services/names';
 import { classOf, importRoster, previewRoster } from '@/services/roster';
 import type { School } from '@/types';
 import { taskCount, text, website } from '@/validation';
@@ -105,9 +106,28 @@ export async function issueCertificates(_: ActionState, form: FormData) {
     if (!selected.length) throw new AppError(400, 'Marca al menos un alumno.');
     const chosen = new Map((await classOf(course._id)).filter(({ student }) => selected.includes(student._id))
       .map((item) => [item.student._id, item]));
-    const entries = await issueSelected(form, [...chosen.values()].map(({ student }) => student), (student) => (
-      container().certificates.issue({ student, course, enrollment: chosen.get(student._id)! })));
+    const entries = await issueSelected(form, [...chosen.values()].map(({ student }) => student), async (student) => {
+      const certificate = await container().certificates.issue({ student, course, enrollment: chosen.get(student._id)! });
+      // El profesor acaba de revisar el nombre: queda confirmado.
+      await Student.updateOne({ _id: student._id, displayName: student.displayName }, { nameConfirmed: true });
+      return certificate;
+    });
     await record(course._id, staffName, entries);
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+/** Acepta o rechaza el cambio de nombre que pide un alumno del curso. */
+export async function decideName(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName: professorName } = await courseOf(form);
+    const [studentId, name, accept] = [field(form, 'studentId'), field(form, 'name'), field(form, 'decision') === 'accept'];
+    if (!await Enrollment.exists({ courseId: course._id, studentId })) throw new AppError(404, 'El alumno no está en este curso.');
+    await resolveRequest({ course, studentId, name, accept, professorName });
+    if (!accept) await flash('Petición rechazada.');
+    else if (await Certificate.exists({ studentId, active: true })) {
+      await flash('Nombre cambiado a {name}. Los certificados que ya tiene conservan el anterior: revócalos y emite otros si hace falta.', { name });
+    } else await flash('Nombre cambiado a {name}.', { name });
     return `/professor/courses/${course._id}`;
   });
 }
@@ -132,8 +152,8 @@ export async function importStudents(_: ActionState, form: FormData) {
     const csv = field(form, 'csv');
     if (form.get('step') === 'edit') return { view: <RosterSource csv={csv} /> };
     if (form.get('step') !== 'confirm') return { view: <RosterPreview csv={csv} rows={await previewRoster(course, csv)} /> };
-    const { enrolled, invited } = await importRoster(course, csv, staffName);
-    await flash('Matriculados: {enrolled}. Pendientes de entrar por primera vez: {invited}.', { enrolled, invited });
+    const result = await importRoster(course, csv, staffName);
+    await flash('Matriculados: {enrolled}. Pendientes de entrar por primera vez: {invited}. Nombres confirmados: {confirmed}.', result);
     return `/professor/courses/${course._id}`;
   });
 }

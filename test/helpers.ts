@@ -65,7 +65,7 @@ beforeEach(async () => {
   await Approver.create({ email: 'isabel.montes@example.com', name: 'Isabel Montes' });
 });
 
-type Values = Record<string, string | number | string[] | undefined>;
+type Values = Record<string, string | number | string[] | Buffer | undefined>;
 export interface Outcome { status: number; location?: string; error?: string; text: string }
 /** React separa los textos contiguos con comentarios, que no se ven. */
 const clean = (html = '') => html.replaceAll('<!-- -->', '');
@@ -102,7 +102,10 @@ export class Person {
     const call = this.agent.post(url).set('Next-Action', id).set('Accept', 'text/x-component').buffer(true)
       .parse(asText);
     for (const [name, value] of Object.entries(values)) {
-      for (const item of [value ?? []].flat()) call.field(`_1_${name}`, String(item));
+      for (const item of [value ?? []].flat()) {
+        if (item instanceof Buffer) call.attach(`_1_${name}`, item, 'certificado.pdf');
+        else call.field(`_1_${name}`, String(item));
+      }
     }
     const { status, headers, body } = await call.field('0', '[{},"$K1"]');
     const error = /"error":("(?!\$)(?:[^"\\]|\\.)*")/.exec(body)?.[1];

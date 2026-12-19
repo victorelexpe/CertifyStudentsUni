@@ -1,13 +1,13 @@
 import { cache } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Banner } from '@/components/Banner';
 import { Diploma } from '@/components/Diploma';
 import { Sol } from '@/components/Sheet';
 import { VerifyForm } from '@/components/VerifyForm';
 import { container } from '@/container';
 import { getTexts } from '@/i18n/server';
 import type { Result, Verification } from '@/services/certificates';
-import { Banner } from './Banner';
 
 const RESULTS: Record<Exclude<Result, 'not-found'>, { tone: string; heading: string; detail: string }> = {
   valid: { tone: 'bien', heading: 'Certificado auténtico', detail: 'Los datos del certificado coinciden con la huella que se guardó al emitirlo.' },

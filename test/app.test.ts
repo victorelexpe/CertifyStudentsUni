@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { loadConfig } from '../src/config.ts';
 import { build } from '../src/container.ts';
-import { Certificate, Course, Enrollment, Session } from '../src/models/index.ts';
+import { Certificate, Course, Enrollment, Session, Student } from '../src/models/index.ts';
 import { sol } from '../src/sol.ts';
 import {
   accepted, context, courseForm, courseWithStudent, denied, ledger, login, Person, refused, shared, verifyPage, visit,
@@ -188,13 +188,15 @@ test('detecta un certificado manipulado en la base de datos', async () => {
 test('revocar, corregir el nombre y reemitir', async () => {
   const { professor, student, base, issue, certify } = await courseWithStudent(1);
   const { _id } = await certify();
-  refused(await student.call('saveName', { displayName: 'Otro Nombre' }), /certificados en vigor/);
   accepted(await professor.submit(base, 'Revocar certificado', { reason: 'Nombre incorrecto' }));
   assert.match(await verifyPage(_id), /Certificado revocado/);
   await student.get(`/certificates/${_id}/pdf`).expect(409);
   assert.match(await student.page('/student/certificates'), /Nombre incorrecto/);
 
-  accepted(await student.submit('/student', 'Guardar', { displayName: 'Ana García López' }));
+  // El nombre ya está confirmado: el alumno pide el cambio y lo acepta el profesor.
+  accepted(await student.submit('/student', 'Enviar petición', { displayName: 'Ana García López' }));
+  assert.equal((await Student.findById('demo-ana').lean())!.displayName, 'Ana García');
+  accepted(await professor.submit(base, 'Aceptar cambio'), base);
   accepted(await issue('Ana García López'));
   const reissued = (await Certificate.findOne({ active: true }).lean())!;
   assert.notEqual(reissued._id, _id);

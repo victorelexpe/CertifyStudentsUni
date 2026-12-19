@@ -42,7 +42,8 @@ async function seed() {
     ['demo-marta', 'marta.leon', 'Marta León Duarte'],
   ];
   const students = await Student.create(people.map(([_id, username, displayName]) => ({
-    _id, username, displayName, email: `${username}@example.com`, degreeId: computing._id,
+    _id, username, displayName, nameConfirmed: true, email: `${username}@example.com`, degreeId: computing._id,
+    ...(_id === 'demo-pablo' && { nameRequest: { name: 'Pablo Nieto Sáenz' } }),
   })));
   const ana = students[0];
   const progress = [4, 5, 5, 2, 3, 0, 4];

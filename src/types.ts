@@ -10,7 +10,14 @@ export interface Staff {
   _id: Id; schoolId: Id; email: string; name: string; manager: boolean; userId?: string; addedBy?: string;
 }
 export interface Approver { _id: Id; email: string; name: string; userId?: string }
-export interface Student { _id: string; username: string; email: string; displayName?: string; degreeId?: Id }
+export interface Student {
+  _id: string; username: string; email: string; displayName?: string; degreeId?: Id;
+  nameConfirmed?: boolean; nameRequest?: { name: string; rejected?: boolean };
+}
+/** Enlace con el que un alumno enseña algunos de sus certificados. */
+export interface Share {
+  _id: string; studentId: string; certificateIds: string[]; audience: string; expiresAt: Date; views: number; lastViewAt?: Date;
+}
 export interface Course {
   _id: Id; name: string; description: string; website?: string; tasks: number;
   schoolId?: Id; degreeIds: Id[]; professorId: string; professorName: string;
@@ -36,7 +43,7 @@ export interface Certificate extends Diploma {
   revokedAt?: Date; revocationReason?: string; active: boolean;
 }
 
-export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked'
+export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked' | 'renamed'
   | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected';
 export interface Activity {
   _id: Id; courseId: Id; action: Action; professorName?: string; studentId?: string; certificateId?: string;

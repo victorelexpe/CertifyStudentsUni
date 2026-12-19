@@ -3,7 +3,8 @@
 import { requireStudent } from '@/access';
 import { attempt, field, flash, type ActionState } from '@/actions';
 import { AppError } from '@/errors';
-import { Activity, Certificate, Course, Enrollment, School, Session, Student } from '@/models';
+import { Activity, Certificate, Course, Enrollment, School, Session, Share, Student } from '@/models';
+import { changeName } from '@/services/names';
 import { enroll } from '@/services/roster';
 import { signOut } from '@/session';
 import { personName } from '@/validation';
@@ -18,12 +19,16 @@ async function chosenCourse(form: FormData) {
 export async function saveName(_: ActionState, form: FormData) {
   return attempt(async () => {
     const student = await requireStudent();
-    const displayName = personName(form.get('displayName'));
-    if (await Certificate.exists({ studentId: student._id, active: true })) {
-      throw new AppError(409, 'No puedes cambiar tu nombre mientras tengas certificados en vigor.');
-    }
-    await Student.updateOne({ _id: student._id }, { displayName });
-    await flash('Nombre guardado.');
+    const asked = await changeName(student, personName(form.get('displayName')));
+    await flash(asked ? 'Petición enviada. La revisará un profesor de tus cursos.' : 'Nombre guardado.');
+    return '/student';
+  });
+}
+
+export async function cancelNameRequest() {
+  return attempt(async () => {
+    const student = await requireStudent();
+    await Student.updateOne({ _id: student._id }, { $unset: { nameRequest: 1 } });
     return '/student';
   });
 }
@@ -73,6 +78,7 @@ export async function deleteAccount() {
     const { _id: studentId } = await requireStudent();
     await Enrollment.deleteMany({ studentId });
     await Certificate.deleteMany({ studentId });
+    await Share.deleteMany({ studentId });
     await Activity.updateMany({ studentId }, { $unset: { studentId: 1 } });
     await Student.deleteOne({ _id: studentId });
     await Session.deleteMany({ 'user.id': studentId }); // también las abiertas en otros dispositivos

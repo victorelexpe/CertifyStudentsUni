@@ -9,7 +9,7 @@ import { Tasks } from '@/components/Tasks';
 import { getTexts } from '@/i18n/server';
 import { Certificate, Invitation } from '@/models';
 import { classOf } from '@/services/roster';
-import { revokeCertificate, saveProgress } from '../../actions';
+import { decideName, revokeCertificate, saveProgress } from '../../actions';
 
 export async function generateMetadata({ params }: PageProps<'/professor/courses/[id]'>) {
   return { title: (await requireCourse((await params).id)).course.name };
@@ -33,6 +33,8 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
       finished: row.completedTasks >= course.tasks,
     };
   });
+  const requests = students.flatMap(({ student }) => (
+    student.nameRequest && !student.nameRequest.rejected ? [{ student, name: student.nameRequest.name }] : []));
   const ready = rows.filter(({ finished, issued }) => finished && !issued).length;
   const editable = rows.some(({ issued, pending }) => !issued && !pending);
   const base = `/professor/courses/${course._id}`;
@@ -56,6 +58,21 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
           {plural(waiting, 'alumno importado aún no ha entrado', 'alumnos importados aún no han entrado')}. <Link href={`${base}/import`}>{t('Ver lista')}</Link>
         </p>
       )}
+
+      {requests.map(({ student, name }) => (
+        <ActionForm key={`${student._id} ${name}`} className="panel destacado asignado" action={decideName}>
+          <Hidden values={{ courseId: String(course._id), studentId: student._id, name }} />
+          <div>
+            <h2>{t('Petición para corregir un nombre')}</h2>
+            <p>{t('{current} pide figurar como {name} en sus certificados.', { current: student.displayName ?? student.username, name })}</p>
+            <p className="nota">{student.email}</p>
+          </div>
+          <div className="acciones">
+            <button className="boton segundo" name="decision" value="reject">{t('Rechazar')}</button>
+            <button className="boton" name="decision" value="accept">{t('Aceptar cambio')}</button>
+          </div>
+        </ActionForm>
+      ))}
 
       {rows.length > 0 ? (
         // Con otros datos guardados se parte de cero: ningún cambio queda a medias.

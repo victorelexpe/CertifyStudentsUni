@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireProfessor } from '@/access';
 import { getTexts, titled } from '@/i18n/server';
-import { Certificate, Course, Enrollment } from '@/models';
+import { Certificate, Course, Enrollment, Student } from '@/models';
 import { teaches, withSchools } from '@/services/staff';
 
 export const generateMetadata = () => titled('Mis cursos');
@@ -17,6 +17,9 @@ export default async function Courses() {
     Certificate.find({ ...inCourses, status: 'issued' }).lean(),
   ]);
   const certified = new Set(issued.map(({ courseId, studentId }) => `${courseId} ${studentId}`));
+  const asking = new Set(await Student.distinct('_id', {
+    _id: { $in: enrollments.map(({ studentId }) => studentId) }, 'nameRequest.name': { $exists: true }, 'nameRequest.rejected': { $ne: true },
+  }));
   const canCreate = memberships.length > 0;
   return (
     <div className="pagina">
@@ -33,6 +36,7 @@ export default async function Courses() {
             const enrolled = enrollments.filter(({ courseId }) => courseId.equals(_id));
             const waiting = enrolled.filter(({ completedTasks, studentId }) => completedTasks >= tasks
               && !certified.has(`${_id} ${studentId}`)).length;
+            const requests = enrolled.filter(({ studentId }) => asking.has(studentId)).length;
             return (
               <article key={String(_id)} className="panel curso">
                 <h2><Link href={`/professor/courses/${_id}`}>{name}</Link></h2>
@@ -40,6 +44,7 @@ export default async function Courses() {
                 {memberships.length > 1 && school && <p className="nota">{school.name}</p>}
                 <div className="pie-panel">
                   <span>{plural(enrolled.length, 'alumno', 'alumnos')}, {plural(tasks, 'tarea', 'tareas')}</span>
+                  {requests > 0 && <span className="estado">{plural(requests, 'nombre por revisar', 'nombres por revisar')}</span>}
                   {waiting > 0 && <span className="estado">{t('{count} por emitir', { count: waiting })}</span>}
                 </div>
               </article>

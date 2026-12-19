@@ -17,7 +17,7 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados; en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Como **ana.garcia**, crea un enlace en «Certificados» → «Compartir certificados» y ábrelo como lo vería una empresa. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados; en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
@@ -41,7 +41,7 @@ flowchart LR
 1. El responsable de cada escuela da de alta a su profesorado y sus carreras.
 2. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
 3. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
-4. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada.
+4. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada. También puede reunir los certificados que elija en un enlace.
 5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no aprobado, no fiable, en revisión o no encontrado.
 
 ### Escuelas y carreras
@@ -85,6 +85,20 @@ npm run rectorado -- --quitar correo@example.com
 
 Es un reconocimiento propio, no un certificado académico oficial: no lleva notas ni créditos.
 
+### El nombre del alumno
+
+Lo confirma la universidad, no el alumno: llega en la lista que importa un profesor o queda confirmado cuando el profesor lo revisa y emite. Hasta entonces el alumno puede escribirlo. Después solo puede pedir una corrección, que acepta o rechaza cualquier profesor de sus cursos. Los certificados ya emitidos conservan el nombre que tenían.
+
+### Compartir certificados
+
+El alumno elige qué certificados enseña, para quién y durante cuánto tiempo (7, 30 o 90 días), y obtiene un enlace y un QR. Quien lo abre no necesita cuenta: ve cada certificado comprobado en ese momento contra el registro, así que una revocación aparece al instante. El alumno sabe cuántas veces se ha abierto y puede anularlo.
+
+La página no incluye los códigos de los certificados ni menciona los que no se comparten. Anular el enlace no borra lo que alguien ya haya visto o capturado.
+
+### Comprobar el PDF
+
+Además del QR y el código, se puede soltar el PDF en la web. Cada descarga lleva una firma de todo el archivo, así que cualquier cambio se detecta, aunque el código siga siendo válido. El archivo no se guarda. La firma solo la comprueba esta plataforma: no es una firma PAdES y Adobe Reader no la muestra. Los PDF descargados antes de existir esta firma, o guardados con otro programa, no se pueden confirmar como originales; basta con descargarlos otra vez.
+
 ### El sol de la huella
 
 El escudo de la UPM lleva un sol, y una huella SHA-256 tiene 64 cifras hexadecimales. Cada certificado tiene su propio sol de 64 rayos, cuya longitud marca cada cifra. El mismo sol aparece en el PDF y en la página de verificación; si cambia un solo dato, cambia el dibujo. Es una ayuda visual: la comprobación real compara las huellas completas. El código está en [`src/sol.ts`](src/sol.ts).
@@ -94,11 +108,11 @@ El escudo de la UPM lleva un sol, y una huella SHA-256 tiene 64 cifras hexadecim
 - **Open Badges 3.0**, para el alumno. Es una credencial verificable del W3C firmada como JWT (RS256). Quien la reciba puede comprobar la firma con la clave pública, y saber si está revocada con una lista de estado ([Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/)) que no revela a quién pertenece cada credencial.
 - **Europass**, para el profesorado. Es un archivo con el [Modelo Europeo de Aprendizaje](https://github.com/european-commission-empl/European-Learning-Model) (ELM 3). Se descarga **sin sellar**: solo es una credencial europea oficial cuando la institución le pone su [sello electrónico eIDAS](https://europass.europa.eu/en/how-issue-european-digital-credentials-learning), que emite un prestador de confianza. Requiere indicar `ISSUER_LEGAL_ID`.
 
-La clave de firma se crea al arrancar por primera vez en `.keys/credenciales.pem`. Haz copia de seguridad: si se pierde, las credenciales ya descargadas dejan de poder comprobarse.
+La clave de firma se crea al arrancar por primera vez en `.keys/credenciales.pem`. Firma también los PDF. Haz copia de seguridad: si se pierde, las credenciales y los archivos ya descargados dejan de poder comprobarse.
 
 ### Importar alumnos
 
-Acepta CSV de Moodle o Excel, con coma, punto y coma o tabulador, y hasta 500 alumnos por lista. Antes de guardar muestra qué pasará con cada fila. Quien ya tiene cuenta queda matriculado; el resto se matricula solo la primera vez que entra con ese correo.
+Acepta CSV de Moodle o Excel, con coma, punto y coma o tabulador, y hasta 500 alumnos por lista. Antes de guardar muestra qué pasará con cada fila. Quien ya tiene cuenta queda matriculado; el resto se matricula solo la primera vez que entra con ese correo. El nombre de la lista queda confirmado, salvo que el alumno ya tuviera otro confirmado antes.
 
 ### Historial e idiomas
 
@@ -113,7 +127,7 @@ La web, los avisos y el PDF están en español e inglés. Se elige el idioma del
 - **Fabric manda.** Si MongoDB y Fabric no coinciden, el certificado se muestra como no fiable.
 - **Fallos recuperables.** Si Fabric no responde al emitir, el certificado queda pendiente y el profesor puede reintentarlo sin crear duplicados.
 - **La web funciona sin JavaScript.** Las páginas se generan en el servidor y los formularios se envían igual; con JavaScript no hace falta recargar y los errores conservan lo escrito.
-- **Corrección de errores.** Un certificado con el nombre mal escrito se revoca, el alumno corrige su nombre y el profesor emite otro.
+- **Corrección de errores.** Un certificado con el nombre mal escrito se revoca, se corrige el nombre y el profesor emite otro.
 
 ## Instalación completa
 
@@ -172,7 +186,7 @@ npm run typecheck
 - Aquí un mismo servidor guarda las claves de la escuela y del rectorado. La doble firma protege de errores y abusos de las personas, pero no de quien controle ese servidor: para eso, el rectorado tendría que firmar desde uno propio.
 - La fecha de emisión de un certificado de programa es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.
 - Las escuelas comparten una sola organización en Fabric: la separación entre ellas la aplica la plataforma, no la blockchain.
-- El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de emitir.
+- El nombre confirmado es el que da por bueno un profesor: la plataforma no lo contrasta con el DNI ni con la secretaría.
 - Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.
 - Una credencial digital de programa solo indica si se ha revocado el propio programa. Si se revoca uno de sus cursos, el aviso está en la página pública.
 - El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.

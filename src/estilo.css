@@ -163,6 +163,17 @@ progress::-moz-progress-bar { background: var(--azul); }
 .comprobar button { flex: none; padding: 0 24px; border: 1px solid var(--azul); border-radius: 3px; background: var(--azul); color: #fff; font-weight: 650; }
 .comprobar button:hover { background: var(--azul-hondo); }
 .apertura .comprobar button { border-color: var(--tinta); background: var(--tinta); }
+.archivo { margin-top: 14px; }
+.archivo .fallo { margin-bottom: 8px; }
+.apertura .archivo .fallo { color: #fff; }
+.soltar { position: relative; display: block; padding: 14px 18px; border: 1px dashed var(--borde); border-radius: 3px; cursor: pointer; }
+.soltar span { display: block; color: var(--gris); font-size: 14px; }
+.soltar input:not([type=radio]) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.soltar:hover, .soltar.encima { border-color: var(--azul); background: #e4edf6; }
+.soltar:has(:focus-visible) { outline: 3px solid var(--cian); outline-offset: 2px; }
+.apertura .soltar { border-color: #ffffffa6; }
+.apertura .soltar span { color: #fff; }
+.apertura .soltar:hover, .apertura .soltar.encima { border-color: #fff; background: var(--azul-hondo); }
 .acceso { display: grid; grid-template-columns: 5fr 7fr; gap: 20px 64px; align-items: center; padding: 32px var(--lado); background: #fff; }
 .acceso h2, .como h2 { font-size: 24px; }
 .acceso p { color: var(--gris); }
@@ -214,6 +225,26 @@ progress::-moz-progress-bar { background: var(--azul); }
 .galeria article > p { margin-top: 16px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 10px; }
 
+/* Compartir */
+.enlaces { display: grid; gap: 16px; margin-top: 24px; }
+.enlace-creado .titular { align-items: start; }
+.enlace-creado .titular p { margin-top: 4px; color: var(--gris); }
+.enlace-creado .pie-panel { margin-top: 0; }
+.copiar { display: flex; gap: 8px; margin-top: 12px; }
+.copiar input:not([type=radio]) { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.copiar .boton { min-width: 112px; }
+.caducado { background: #f6f6f6; color: var(--gris); }
+.qr { display: flex; flex-wrap: wrap; align-items: end; gap: 20px; }
+.ficha .opciones .compartible { gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--fondo); cursor: pointer; }
+.compartible .sol { flex: none; width: 44px; }
+.compartible small { display: block; color: var(--gris); font-size: 14px; }
+.ficha fieldset.opciones + label { margin-top: 22px; }
+.ficha .opciones.plazo label { display: inline-flex; margin-right: 28px; }
+.ficha .nota { margin-top: 6px; }
+.titular-compartido { font-size: 28px; }
+.situacion b { display: block; color: var(--tinta); font-size: 17px; }
+.aclaracion { display: block; }
+
 /* Profesorado */
 .ficha { margin-top: 24px; }
 .ficha label { display: block; margin: 18px 0 6px; font-weight: 650; }
@@ -264,7 +295,7 @@ td .tramos { padding: 0; max-width: 250px; }
 .celdas label:has(:focus-visible) { outline: 3px solid var(--cian); outline-offset: 1px; z-index: 1; }
 .contador input:not([type=radio]) { width: 92px; margin-right: 6px; }
 .marcar { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; color: var(--azul); cursor: pointer; }
-input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(--azul); }
+input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--azul); }
 .emitido { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 .emitido .sol { flex: none; width: 48px; }
 .emitido a { margin-right: 14px; }
@@ -298,6 +329,7 @@ td form { margin: 0; }
 	.resultado .senal { font-size: 28px; }
 	.comprobar div, .nombre-form div { flex-direction: column; }
 	.comprobar button { min-height: 50px; }
+	.copiar { flex-direction: column; }
 	.comparacion { gap: 16px; }
 	.datos dl > div { grid-template-columns: 7.5em 1fr; }
 	.barra { padding: 16px 20px; }

@@ -23,8 +23,13 @@ export default async function Certificates() {
   }
   return (
     <div className="pagina">
-      <h1>{t('Mis certificados')}</h1>
-      <p className="entrada">{t('La credencial digital es un archivo firmado en formato Open Badges 3.0, para carteras y perfiles compatibles.')}</p>
+      <div className="titular">
+        <div>
+          <h1>{t('Mis certificados')}</h1>
+          <p className="entrada">{t('La credencial digital es un archivo firmado en formato Open Badges 3.0, para carteras y perfiles compatibles.')}</p>
+        </div>
+        <Link className="boton" href="/student/certificates/share">{t('Compartir certificados')}</Link>
+      </div>
       <div className="galeria">
         {certificates.map((certificate) => (
           <article key={certificate._id}>

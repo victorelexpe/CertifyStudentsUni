@@ -121,6 +121,9 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     student: Student; program: Program; school: School; managerId: string; managerName: string; parts: CertificateDoc[] | null;
   }) {
     if (!parts?.length) throw new AppError(409, 'El alumno todavía no ha completado el programa.');
+    if (parts.some(({ studentName }) => studentName !== student.displayName)) {
+      throw new AppError(409, 'Alguno de sus certificados de curso está a otro nombre. Hay que revocarlo y emitir otro antes.');
+    }
     const included = parts.map(({ _id, courseName, hash }) => ({ certificateId: _id, courseName, hash }));
     await requireValid(included);
     return create(student, program._id, {

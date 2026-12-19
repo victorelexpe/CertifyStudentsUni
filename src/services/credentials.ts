@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { CredentialStatus } from '../models/index.ts';
 import type { Config } from '../config.ts';
@@ -34,11 +34,15 @@ function loadKey(file: string) {
   return privateKey;
 }
 
+const PDF_SIGNATURE = /\n%certificado ([0-9a-f-]{36}) ([\w-]+)\n$/;
+const pdfContent = (id: string, pdf: Buffer) => Buffer.from(`pdf-v1 ${id} ${createHash('sha256').update(pdf).digest('hex')}`);
+
 export function createCredentialService({ config }: { config: Config }) {
   const base = `${config.publicUrl}/credentials`;
   const demo = config.authMode === 'demo';
   const privateKey = loadKey(config.credentialKeyFile);
-  const { kty, n, e } = createPublicKey(privateKey).export({ format: 'jwk' });
+  const publicKeyObject = createPublicKey(privateKey);
+  const { kty, n, e } = publicKeyObject.export({ format: 'jwk' });
   const keyId = createHash('sha256').update(JSON.stringify({ e, kty, n })).digest('base64url'); // RFC 7638
   const publicKey = { kty, n, e, alg: 'RS256', use: 'sig', kid: `${base}/keys/${keyId}` };
 
@@ -152,10 +156,31 @@ export function createCredentialService({ config }: { config: Config }) {
     });
   }
 
+  /** Añade al PDF una firma de todo su contenido, en una línea final que los lectores ignoran. */
+  function signPdf(id: string, pdf: Buffer) {
+    const signature = sign('sha256', pdfContent(id, pdf), privateKey).toString('base64url');
+    return Buffer.concat([pdf, Buffer.from(`\n%certificado ${id} ${signature}\n`)]);
+  }
+
+  /** De qué certificado dice ser un PDF y si es, byte a byte, el que se descargó de aquí. */
+  function readPdf(file: Buffer) {
+    const signed = PDF_SIGNATURE.exec(file.subarray(-1_000).toString('latin1'));
+    if (signed) {
+      const [line, id, signature] = signed;
+      const pdf = file.subarray(0, file.length - line.length);
+      return { id, original: verify('sha256', pdfContent(id, pdf), publicKeyObject, Buffer.from(signature, 'base64url')) };
+    }
+    // Sin firma, o con algo añadido detrás: queda la dirección que lleva impresa.
+    const id = /\/verify\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/.exec(file.toString('latin1'))?.[1];
+    return id ? { id, original: false } : null;
+  }
+
   const revoke = (certificateId: string) => CredentialStatus.updateOne({ certificateId }, { revoked: true });
 
   return {
     openBadge,
+    signPdf,
+    readPdf,
     europass: config.issuerLegalId ? (certificate: Certificate) => europass(certificate, config) : null,
     statusList,
     revoke,

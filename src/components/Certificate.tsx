@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { FormAction } from '@/actions';
 import { container } from '@/container';
 import { getTexts } from '@/i18n/server';
+import { confirmedAmong } from '@/services/names';
 import type { Certificate, Diploma as DiplomaData, Student } from '@/types';
 import { ActionForm } from './ActionForm';
 import { Diploma } from './Diploma';
@@ -47,13 +48,18 @@ export const Hidden = ({ values }: { values: Record<string, string> }) => (
 );
 
 /** Cada certificado tal como quedará, para revisarlo antes de emitirlo. */
-export function Previews({ items }: { items: { student: Student; data: DiplomaData }[] }) {
+export async function Previews({ items }: { items: { student: Student; data: DiplomaData }[] }) {
+  const { t } = await getTexts();
+  const confirmed = await confirmedAmong(items.map(({ student }) => student));
   return (
     <div className="galeria">
       {items.map(({ student, data }) => (
         <article key={student._id}>
           <Diploma data={data} />
-          <p>{student.email}</p>
+          <p>
+            {student.email}
+            {!confirmed.has(student._id) && <span className="alerta aclaracion">{t('Este nombre lo ha escrito el alumno: compruébalo.')}</span>}
+          </p>
           <Hidden values={{ student: student._id, [`name_${student._id}`]: student.displayName ?? '' }} />
         </article>
       ))}

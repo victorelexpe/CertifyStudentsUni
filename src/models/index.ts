@@ -9,5 +9,6 @@ export { Invitation } from './invitation.ts';
 export { LedgerEntry } from './ledgerEntry.ts';
 export { Program } from './program.ts';
 export { School } from './school.ts';
+export { Share } from './share.ts';
 export { Staff } from './staff.ts';
 export { Student } from './student.ts';

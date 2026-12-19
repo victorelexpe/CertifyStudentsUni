@@ -5,10 +5,11 @@ import { Hidden } from '@/components/Certificate';
 import { Tasks } from '@/components/Tasks';
 import { getTexts, titled } from '@/i18n/server';
 import { Certificate, Course, Enrollment, Program, School } from '@/models';
+import { isConfirmed } from '@/services/names';
 import { coursesIn, progressOf } from '@/services/programs';
 import { withSchools, type CourseWithSchool } from '@/services/staff';
 import type { Certificate as CertificateDoc, Course as CourseDoc, Program as ProgramDoc, Student } from '@/types';
-import { deleteAccount, enrollMe, leaveCourse, saveDegree, saveName } from './actions';
+import { cancelNameRequest, deleteAccount, enrollMe, leaveCourse, saveDegree, saveName } from './actions';
 
 export const generateMetadata = () => titled('Mis cursos');
 
@@ -52,17 +53,31 @@ async function load(student: Student, schoolId: unknown) {
 export default async function Dashboard({ searchParams }: PageProps<'/student'>) {
   const student = await requireStudent();
   const data = await load(student, (await searchParams).school);
-  const { enrollments, programs, active, certified, schools, degree, mine, others, filters, filter } = data;
+  const { enrollments, programs, certified, schools, degree, mine, others, filters, filter } = data;
   const { t, plural } = await getTexts();
+  const confirmed = await isConfirmed(student);
+  const request = student.nameRequest;
   const canEnroll = Boolean(student.displayName);
   return (
     <div className="pagina">
       <h1>{t('Mis cursos')}</h1>
 
       {student.displayName ? (
-        <div className="identidad" key={student.displayName}>
+        <div className="identidad" key={`${student.displayName} ${request?.name} ${request?.rejected}`}>
           <p>{t('Tus certificados saldrán a nombre de')} <b>{student.displayName}</b>.</p>
-          {!active.length && <details><summary>{t('Corregir')}</summary><NameForm name={student.displayName} /></details>}
+          {request && !request.rejected ? (
+            <>
+              <p>{t('Has pedido cambiarlo a {name}. Lo revisará un profesor de tus cursos.', { name: request.name })}</p>
+              <ActionForm action={cancelNameRequest}><button className="enlace">{t('Cancelar petición')}</button></ActionForm>
+            </>
+          ) : (
+            <details>
+              <summary>{confirmed ? t('Pedir una corrección') : t('Corregir')}</summary>
+              {confirmed && <p>{t('Lo ha confirmado la universidad, así que un profesor de tus cursos tiene que aprobar el cambio.')}</p>}
+              <NameForm name={student.displayName} button={confirmed ? t('Enviar petición') : undefined} />
+            </details>
+          )}
+          {request?.rejected && <p className="alerta">{t('No se ha aceptado el cambio a {name}. Habla con tu profesor.', { name: request.name })}</p>}
         </div>
       ) : (
         <div className="panel destacado">
@@ -165,14 +180,14 @@ export default async function Dashboard({ searchParams }: PageProps<'/student'>)
   );
 }
 
-async function NameForm({ name }: { name?: string }) {
+async function NameForm({ name, button }: { name?: string; button?: string }) {
   const { t } = await getTexts();
   return (
     <ActionForm className="nombre-form" action={saveName}>
       <label htmlFor="displayName">{t('Nombre y apellidos')}</label>
       <div>
         <input id="displayName" name="displayName" defaultValue={name} maxLength={100} required autoComplete="name" />
-        <button className="boton">{t('Guardar')}</button>
+        <button className="boton">{button ?? t('Guardar')}</button>
       </div>
     </ActionForm>
   );

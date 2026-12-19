@@ -1,5 +1,5 @@
+import { Banner } from '@/components/Banner';
 import { VerifyForm } from '@/components/VerifyForm';
-import { Banner } from './Banner';
 
 export default function NotFound() {
   return (
