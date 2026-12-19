@@ -1,0 +1,20 @@
+# Solo entra lo que hace falta: ni claves, ni .env, ni datos de pruebas.
+*
+!package.json
+!package-lock.json
+!next.config.mjs
+!tsconfig.json
+!src
+!public
+!assets
+!scripts/escuela.ts
+!scripts/rectorado.ts
+!scripts/instalar.ts
+!scripts/revisar.ts
+!despliegue
+despliegue/.env
+despliegue/app.env
+despliegue/.altas
+despliegue/config
+despliegue/copias
+**/.DS_Store

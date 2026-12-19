@@ -1,0 +1,59 @@
+# Instalación en producción. Se maneja con ./certificados. Para cambiar algo, crea compose.override.yml:
+# este archivo se sustituye al actualizar.
+name: certificados
+x-registros: &registros
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  app:
+    image: ${IMAGEN:?Ejecuta ./certificados instalar}
+    restart: unless-stopped
+    init: true
+    env_file: app.env
+    depends_on:
+      mongo: { condition: service_healthy, required: false }
+    # Solo desde este equipo: hacia fuera se sale siempre por HTTPS.
+    ports: ["127.0.0.1:${PUERTO_APP:-3001}:3001"]
+    volumes: ["datos:/datos", "./config:/config:ro"]
+    read_only: true
+    tmpfs: [/tmp, "/app/.next/cache:uid=1000,gid=1000"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *registros
+
+  # Con COMPOSE_PROFILES=mongo
+  mongo:
+    image: mongo:7
+    profiles: [mongo]
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:-}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-}
+    volumes: ["mongo:/data/db", "./mongo:/docker-entrypoint-initdb.d:ro"]
+    healthcheck:
+      # Por la red y no por localhost: durante la primera puesta en marcha todavía no atiende ahí.
+      test: ["CMD-SHELL", "mongosh --quiet --host $$(hostname) --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1"]
+      interval: 5s
+      timeout: 8s
+      retries: 30
+    logging: *registros
+
+  # Con COMPOSE_PROFILES=https. Consigue y renueva el certificado HTTPS.
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMINIO: ${DOMINIO:-localhost}
+      TLS: ${TLS:-}
+    ports: ["${PUERTO_HTTP:-80}:80", "${PUERTO_HTTPS:-443}:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "./config:/config:ro", "caddy:/data"]
+    logging: *registros
+
+volumes:
+  datos:
+  mongo:
+  caddy:

@@ -69,6 +69,8 @@ export function createMoodle({ url, token }: Config['moodle']) {
   }
 
   return {
+    /** Comprueba la dirección y el token sin pedir datos de nadie. El error llega tal cual: es para quien instala. */
+    check: () => call('core_user_get_users_by_field', { field: 'email', 'values[0]': 'revision@example.com' }),
     coursesOf: (email: string) => guarded(() => coursesOf(email)),
     /** Alumnos de un curso, solo si quien lo pide es profesor de ese mismo curso en Moodle. */
     classFor: (courseId: number, teacherEmail: string) => guarded(async () => {

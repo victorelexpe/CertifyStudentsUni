@@ -230,7 +230,13 @@ Es una autoevaluación: falta probarla con personas que usen lectores de pantall
 - **La web funciona sin JavaScript.** Las páginas se generan en el servidor y los formularios se envían igual; con JavaScript no hace falta recargar y los errores conservan lo escrito.
 - **Corrección de errores.** Un certificado no se edita: se sustituye. El profesor ve qué cambia, el antiguo se revoca y se emite otro. Quien compruebe el antiguo, también con un QR impreso, ve un enlace al que está en vigor.
 
-## Instalación completa
+## Ponerla en producción
+
+La [guía de instalación](despliegue/LEEME.md) explica cómo instalarla en un servidor con Docker: un asistente pregunta lo necesario, genera las contraseñas y la deja funcionando con HTTPS. Incluye comandos para revisar la instalación, hacer copias, recuperarlas y actualizar. Se puede empezar un piloto sin blockchain.
+
+Lo que sigue es para desarrollar y probar todas las piezas en un mismo equipo.
+
+## Instalación completa para desarrollo
 
 Requisitos: Node.js 22.22.2 o posterior, Docker, `git`, `curl` y `jq`.
 
@@ -278,6 +284,7 @@ npm run test:chaincode       # contrato
 npm run test:fabric          # contra la red real; requiere fabric:up
 npm run lint
 npm run typecheck
+bash scripts/probar-instalacion.sh   # instala la imagen desde cero; antes, docker build -t certificados:local .
 ```
 
 ## Estructura
@@ -292,7 +299,8 @@ npm run typecheck
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |
-| `scripts` | Demo, alta de escuelas, del rectorado y de la Comisión, configuración de Keyrock, red de Fabric y servidores de prueba |
+| `despliegue` | Instalación en producción: servicios, comandos y guía |
+| `scripts` | Asistente y revisión de la instalación, demo, alta de escuelas, del rectorado y de la Comisión, configuración de Keyrock, red de Fabric y servidores de prueba |
 
 ## Límites conocidos
 
@@ -312,6 +320,8 @@ npm run typecheck
 - Las reglas de las microcredenciales salen de un resumen de la normativa de la UPM, no del texto original, y los tres cursos de vigencia se cuentan como tres años desde la aprobación. La plataforma registra el aval y la aprobación, pero no comprueba la memoria académica y económica, el profesorado ni el sistema de calidad. Una microcredencial solo es oficial si la UPM la aprueba y la inscribe en su registro.
 - La Comisión aprueba dentro de la plataforma: su decisión no se firma en Fabric, aunque su fecha queda en la huella de cada certificado.
 - Una credencial digital de programa solo indica si se ha revocado el propio programa. Si se revoca uno de sus cursos, el aviso está en la página pública.
+- La instalación de producción se ha probado en un solo servidor, no en los de la UPM. La conexión desde ella a una red de Fabric con varios servidores no se ha probado.
+- Las copias de la instalación incluyen la base de datos y las claves, pero no los registros de Fabric.
 - El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.
 - Una credencial digital ya descargada sigue siendo válida aunque el alumno borre su cuenta, porque no depende de la base de datos.
 

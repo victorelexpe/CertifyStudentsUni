@@ -1,0 +1,5 @@
+{$DOMINIO} {
+	{$TLS}
+	encode
+	reverse_proxy app:3001
+}

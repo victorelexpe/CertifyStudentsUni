@@ -22,3 +22,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:chaincode
+  imagen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t certificados:local .
+      - run: bash scripts/probar-instalacion.sh

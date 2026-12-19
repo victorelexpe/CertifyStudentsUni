@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# Manejo de la instalación. Sin argumentos, muestra la ayuda.
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+
+ayuda() {
+  cat <<'FIN'
+Uso: ./certificados <orden>
+
+  instalar                 Asistente: pregunta lo necesario, arranca y da de alta la primera escuela
+  arrancar                 Pone todo en marcha y aplica los cambios de app.env
+  parar                    Lo detiene. Los datos se conservan
+  estado                   Dice qué está en marcha
+  revisar                  Comprueba cada pieza y explica cómo arreglar lo que falle
+  registros                Muestra los mensajes de la aplicación (Ctrl+C para salir)
+
+  escuela                  Añade una escuela y su responsable
+  rectorado                Añade a alguien del rectorado (--comision, de la Comisión; --quitar correo)
+
+  copia                    Guarda los datos, las claves y la configuración en copias/
+  recuperar <archivo>      Vuelve a una copia
+  actualizar <versión>     Hace una copia y cambia de versión. Si la nueva no arranca, vuelve a la anterior
+FIN
+}
+fallo() { echo "$*" >&2; exit 1; }
+leer() { sed -n "s/^$1='\(.*\)'\$/\1/p" .env; }
+instalada() { [ -f .env ] && [ -f app.env ] || fallo "Todavía no hay una instalación aquí. Empieza con ./certificados instalar"; }
+con() { case ",$(leer COMPOSE_PROFILES)," in *,"$1",*) ;; *) return 1 ;; esac; }
+en_app() { docker compose run --rm --no-deps -T app "$@"; }
+confirmar() {
+  local respuesta
+  printf '%s Escribe SI para continuar: ' "$1"
+  read -r respuesta
+  [ "$respuesta" = SI ] || fallo "No se ha cambiado nada."
+}
+# Pregunta y guarda la respuesta en DATOS.
+DATOS=()
+pedir() { local valor=''; while [ -z "$valor" ]; do printf '%s: ' "$1"; read -r valor || fallo "Falta una respuesta."; done; DATOS+=("$valor"); }
+
+# Archivos que la configuración necesita y que se copian a mano.
+faltan() {
+  if grep -q "^AUTH_MODE='saml'" app.env && [ ! -f config/idp-metadata.xml ]; then printf 'idp-metadata.xml '; fi
+  if [ -n "$(leer TLS)" ] && { [ ! -f config/https.crt ] || [ ! -f config/https.key ]; }; then printf 'https.crt https.key '; fi
+  if grep -q "^LEDGER_MODE='fabric'" app.env && { [ ! -d config/fabric/escuela ] || [ ! -d config/fabric/rectorado ]; }; then printf 'fabric/escuela fabric/rectorado '; fi
+}
+
+# Los contenedores tienen otro usuario y deben poder leer estos archivos. El resto del equipo no puede: la carpeta está cerrada.
+permisos() {
+  mkdir -p config
+  chmod 700 .
+  chmod -R a+rX config mongo
+  [ ! -f config/https.key ] || chmod 600 config/https.key
+}
+
+# Las personas que se indicaron en el asistente.
+altas() {
+  local datos=() linea
+  [ -f .altas ] || return 0
+  while IFS= read -r linea; do datos+=("$linea"); done < .altas
+  escuela "${datos[@]:0:4}" && rectorado "${datos[@]:4:2}" && rm -f .altas
+}
+
+arrancar() {
+  instalada
+  permisos
+  [ -z "$(faltan)" ] || fallo "Faltan archivos en config/: $(faltan)"
+  # Lo que se haya quitado de COMPOSE_PROFILES deja de funcionar. Sus datos se conservan.
+  con mongo || docker compose --profile mongo rm -sf mongo >/dev/null 2>&1
+  con https || docker compose --profile https rm -sf caddy >/dev/null 2>&1
+  if docker compose up -d --wait --wait-timeout 180 --remove-orphans; then
+    altas
+    echo "En marcha: $(sed -n "s/^PUBLIC_URL='\(.*\)'\$/\1/p" app.env)"
+  else
+    docker compose logs --tail 15 app >&2 || true
+    echo "No ha terminado de arrancar. Arriba están los últimos mensajes; ./certificados revisar ayuda a encontrar el motivo." >&2
+    return 1
+  fi
+}
+
+instalar() {
+  local imagen terminal=-i
+  imagen=${IMAGEN:-$(cat imagen 2>/dev/null || echo certificados:local)}
+  [ -t 0 ] && terminal=-it
+  docker image inspect "$imagen" >/dev/null 2>&1 || docker pull "$imagen"
+  docker run --rm "$terminal" --user "$(id -u):$(id -g)" -v "$PWD:/instalacion" \
+    -e PUERTO_APP -e PUERTO_HTTP -e PUERTO_HTTPS "$imagen" node scripts/instalar.ts /instalacion "$imagen"
+  if [ -n "$(faltan)" ]; then
+    echo "Falta copiar en config/: $(faltan)"
+    echo "Después: ./certificados arrancar, y ./certificados revisar."
+    return
+  fi
+  arrancar
+  echo
+  revisar
+}
+
+escuela() {
+  instalada
+  if [ $# -eq 0 ]; then
+    DATOS=(); pedir 'Siglas'; pedir 'Nombre de la escuela'; pedir 'Responsable (nombre y apellidos)'; pedir 'Su correo de la universidad'
+    set -- "${DATOS[@]}"
+  fi
+  en_app node scripts/escuela.ts "$@" </dev/null
+}
+rectorado() {
+  instalada
+  if [ $# -eq 0 ]; then DATOS=(); pedir 'Nombre y apellidos'; pedir 'Su correo de la universidad'; set -- "${DATOS[@]}"; fi
+  en_app node scripts/rectorado.ts "$@" </dev/null
+}
+revisar() { instalada; permisos; en_app node scripts/revisar.ts </dev/null; }
+
+# Ejecuta una herramienta de MongoDB sin que la contraseña se vea en la lista de procesos.
+mongo_con() {
+  docker compose exec -T mongo sh -c 'umask 077; f=$(mktemp); printf "password: \"%s\"\n" "$MONGO_INITDB_ROOT_PASSWORD" > "$f"
+    r=0; "$@" --config "$f" --username admin --authenticationDatabase admin --quiet --archive --gzip || r=$?; rm -f "$f"; exit $r' sh "$@"
+}
+
+copia() {
+  instalada
+  local nombre temporal
+  mkdir -p copias
+  temporal=$(mktemp -d copias/.preparando.XXXXXX)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$temporal'" EXIT
+  if con mongo; then
+    docker compose up -d --wait mongo >/dev/null 2>&1 || fallo "MongoDB no arranca: no se ha podido hacer la copia."
+    mongo_con mongodump --db certify > "$temporal/mongo.gz" </dev/null
+    mongo_con mongorestore --dryRun < "$temporal/mongo.gz" || fallo "La copia de la base de datos no se puede leer. No se ha guardado."
+  fi
+  en_app tar -C /datos -cf - . > "$temporal/datos.tar" </dev/null
+  cp .env app.env "$temporal/"
+  cp -R config "$temporal/config"
+  nombre="copias/certificados-$(date +%Y%m%d-%H%M%S).tar"
+  tar -C "$temporal" -cf "$temporal.tar" .
+  mv "$temporal.tar" "$nombre"
+  rm -rf "$temporal"
+  trap - EXIT
+  echo "Copia guardada en $nombre"
+  con mongo || echo "No incluye la base de datos, porque usas una propia: haz tú su copia."
+  ULTIMA=$nombre
+}
+
+recuperar() {
+  local archivo=${1:-} temporal nueva=no
+  [ -f "$archivo" ] || fallo "Indica una copia: ./certificados recuperar copias/certificados-….tar"
+  temporal=$(mktemp -d ./.recuperando.XXXXXX)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$temporal'" EXIT
+  tar -C "$temporal" -xf "$archivo" 2>/dev/null && [ -f "$temporal/datos.tar" ] && [ -f "$temporal/app.env" ] || fallo "Ese archivo no es una copia completa."
+  if [ -f .env ] && [ -f app.env ]; then
+    confirmar "Se sustituirán todos los datos actuales por los de la copia. Antes se guardará otra copia de lo que hay."
+    copia
+  else
+    nueva=si
+    cp "$temporal/.env" "$temporal/app.env" .
+    mkdir -p config && cp -R "$temporal/config/." config/
+  fi
+  if con mongo; then
+    [ -f "$temporal/mongo.gz" ] || fallo "Esa copia no incluye la base de datos."
+    permisos
+    docker compose stop app >/dev/null 2>&1 || true
+    docker compose up -d --wait mongo
+    mongo_con mongorestore --dryRun < "$temporal/mongo.gz" || fallo "La base de datos de la copia no se puede leer. No se ha cambiado nada."
+    docker compose exec -T mongo mongosh --quiet --eval \
+      'db.getSiblingDB("admin").auth("admin", process.env.MONGO_INITDB_ROOT_PASSWORD); db.getSiblingDB("certify").dropDatabase()' >/dev/null </dev/null
+    mongo_con mongorestore --nsInclude 'certify.*' < "$temporal/mongo.gz" || fallo "No se ha podido recuperar la base de datos.${ULTIMA:+ Lo que había está en $ULTIMA}"
+  else
+    echo "La base de datos es tuya: recupérala con tu propia copia."
+  fi
+  en_app tar -C /datos -xf - < "$temporal/datos.tar"
+  [ "$nueva" = si ] || echo "Se conserva la configuración actual (.env, app.env y config). La de la copia está dentro de $archivo"
+  rm -rf "$temporal"
+  trap - EXIT
+  arrancar
+}
+
+# Cambia la imagen y los archivos que salen de ella. No toca .env, app.env, config ni compose.override.yml.
+usar() {
+  docker run --rm "$1" tar -C despliegue -cf - . | tar -xf -
+  sed "s|^IMAGEN=.*|IMAGEN='$1'|" .env > .env.nuevo && mv .env.nuevo .env
+}
+actualizar() {
+  instalada
+  local antes destino=${1:-}
+  antes=$(leer IMAGEN)
+  [ -n "$destino" ] || fallo "Indica la versión, por ejemplo: ./certificados actualizar 2.1.0   (ahora: $antes)"
+  case "$destino" in */*|*:*) ;; *) destino="${antes%:*}:$destino" ;; esac
+  docker image inspect "$destino" >/dev/null 2>&1 || docker pull "$destino" || fallo "No se encuentra $destino. No se ha cambiado nada."
+  copia
+  usar "$destino"
+  if arrancar; then echo "Actualizada a $destino"; return; fi
+  echo "La versión nueva no arranca: se vuelve a $antes" >&2
+  usar "$antes"
+  arrancar && fallo "Sigue funcionando la versión anterior. La copia está en $ULTIMA"
+  fallo "Tampoco arranca la anterior. Puedes volver con: ./certificados recuperar $ULTIMA"
+}
+
+principal() {
+  local orden=${1:-ayuda}
+  [ $# -eq 0 ] || shift
+  case "$orden" in
+    ayuda|-h|--help) ayuda; return ;;
+    instalar|arrancar|escuela|rectorado|revisar|copia|recuperar|actualizar|parar|estado|registros) ;;
+    *) ayuda >&2; exit 1 ;;
+  esac
+  docker compose version >/dev/null 2>&1 && docker info >/dev/null 2>&1 || fallo "Hace falta Docker en marcha, con Docker Compose 2.20 o posterior."
+  case "$orden" in
+    parar) instalada; docker compose stop ;;
+    estado) instalada; docker compose ps --format 'table {{.Service}}\t{{.Status}}' ;;
+    registros) instalada; docker compose logs --tail 100 -f app ;;
+    *) "$orden" "$@" ;;
+  esac
+}
+principal "$@"

@@ -128,3 +128,11 @@ next-env.d.ts
 
 # Servidor de identidad y Moodle de prueba (npm run upm:up)
 .upm/
+
+# Instalación de prueba dentro de despliegue/
+despliegue/.env
+despliegue/app.env
+despliegue/imagen
+despliegue/.altas
+despliegue/config/
+despliegue/copias/

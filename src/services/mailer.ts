@@ -68,11 +68,11 @@ ${[certificate, motive, ...lines.map((line, index) => row(escape(line), index ? 
   };
 }
 
-/** Envía por SMTP. Fuera de este equipo, la conexión va siempre cifrada. */
-export function createMailer({ url, from }: { url: string; from: string }, publicUrl: string) {
+/** Fuera de este equipo, la conexión va siempre cifrada. */
+function connectTo(url: string) {
   const { protocol, hostname, port, username, password } = new URL(url);
   const secure = protocol === 'smtps:';
-  const transport = nodemailer.createTransport({
+  return nodemailer.createTransport({
     host: hostname.replace(/^\[|\]$/g, ''),
     port: Number(port) || (secure ? 465 : 587),
     secure,
@@ -82,6 +82,13 @@ export function createMailer({ url, from }: { url: string; from: string }, publi
     greetingTimeout: 10_000,
     socketTimeout: 20_000,
   });
+}
+
+/** Comprueba que el servidor acepta la conexión y la contraseña, sin enviar nada. */
+export const verifyMail = (url: string) => connectTo(url).verify();
+
+export function createMailer({ url, from }: { url: string; from: string }, publicUrl: string) {
+  const transport = connectTo(url);
   return (message: Message) => transport.sendMail({
     from,
     to: { name: '', address: message.to },
