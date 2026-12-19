@@ -8,6 +8,7 @@ import { Certificate, Staff } from '@/models';
 import { classOf } from '@/services/roster';
 import { withSchools } from '@/services/staff';
 import { assignProfessor } from '../../../actions';
+import { NewTab } from '@/components/NewTab';
 
 export async function generateMetadata({ params }: PageProps<'/school/[school]/courses/[id]'>) {
   const { school, id } = await params;
@@ -32,7 +33,7 @@ export default async function SchoolCourse({ params }: PageProps<'/school/[schoo
     <div className="pagina">
       <p className="volver"><Link href={`/school/${schoolId}`}>{t('Cursos de la escuela')}</Link></p>
       <h1>{course.name}</h1>
-      <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}</a></p>
+      <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>
       {degrees.length > 0 && <p className="nota">{degrees.map(({ name }) => name).join(', ')}</p>}
 
       <div className={orphan ? 'panel asignado destacado' : 'panel asignado'}>

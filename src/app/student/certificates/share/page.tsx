@@ -11,6 +11,7 @@ import { Certificate, Share } from '@/models';
 import { PERIODS } from '@/services/shares';
 import type { Share as ShareDoc } from '@/types';
 import { removeShare, shareCertificates } from './actions';
+import { NewTab } from '@/components/NewTab';
 
 export const generateMetadata = () => titled('Compartir certificados');
 
@@ -44,7 +45,7 @@ export default async function Shares() {
             {certificates.map(({ _id, courseName, school, issuedAt, hash }) => (
               <label key={_id} className="compartible">
                 <input type="checkbox" name="certificate" value={_id} />
-                <Sol hash={hash} label="" />
+                <Sol hash={hash} />
                 <span><b>{courseName}</b><small>{[school, date(issuedAt)].filter(Boolean).join(' · ')}</small></span>
               </label>
             ))}
@@ -95,7 +96,7 @@ async function SharePanel({ share, names }: { share: ShareDoc; names: string[] }
             ? <>{t('Abierto')} {plural(share.views, 'vez', 'veces')}, {t('la última el {date}', { date: dateTime(share.lastViewAt) })}.</>
             : t('Todavía no lo ha abierto nadie.')}
         </span>
-        {!expired && <a href={`/share/${share._id}`} target="_blank">{t('Ver como lo verán')}</a>}
+        {!expired && <a href={`/share/${share._id}`} target="_blank">{t('Ver como lo verán')}<NewTab /></a>}
       </div>
       {!expired && (
         <details>

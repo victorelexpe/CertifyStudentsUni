@@ -120,6 +120,12 @@ Cada curso guarda quién hizo qué y cuándo. No copia los datos del alumno, as�
 
 La web, los avisos y el PDF están en español e inglés. Se elige el idioma del navegador y se puede cambiar en la cabecera. Las traducciones están en [`src/i18n/en.ts`](src/i18n/en.ts), y un test avisa si falta alguna.
 
+### Accesibilidad
+
+La web se ha diseñado para cumplir WCAG 2.1 AA, el nivel que el Real Decreto 1112/2018 exige a las universidades públicas. Todas las pantallas se han revisado con axe-core en ordenador y móvil, y además con teclado, a 320 px de ancho, con más espaciado de texto y en alto contraste. Los certificados son PDF etiquetados que pasan la validación PDF/UA-1 de veraPDF.
+
+Es una autoevaluación: falta probarla con personas que usen lectores de pantalla. El detalle está en `/accessibility`. `npm test` vuelve a pasar axe-core por las páginas principales, salvo el contraste y los tamaños, que necesitan un navegador.
+
 ### Decisiones de diseño
 
 - **Sin datos personales en la cadena.** Lo que se escribe en una blockchain no se puede borrar, así que solo se guardan el identificador, la huella, el estado, las fechas y la organización emisora. La huella incluye un valor aleatorio para que no se pueda adivinar el nombre probando combinaciones.

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { sol } from '@/sol';
 
-export function Sol({ hash, label }: { hash: string; label: string }) {
-  return <svg className="sol" viewBox="-100 -100 200 200" role="img" aria-label={label}><path d={sol(hash)} /></svg>;
+/** Sin "label" es decorativo y los lectores de pantalla lo saltan. */
+export function Sol({ hash, label }: { hash: string; label?: string }) {
+  return <svg className="sol" viewBox="-100 -100 200 200" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}><path d={sol(hash)} /></svg>;
 }
 
 export interface SheetProps {

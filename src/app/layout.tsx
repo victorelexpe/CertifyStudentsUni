@@ -47,10 +47,10 @@ export default async function Layout({ children }: { children: ReactNode }) {
       <body>
         <a className="saltar" href="#contenido">{t('Ir al contenido')}</a>
         {demo && (
-          <p className="aviso-demo">
+          <aside className="aviso-demo" aria-label={t('Aviso')}>
             {t('Demostración con cuentas ficticias y certificados sin validez.')}
             {ledger.kind === 'local' && ` ${t('El registro es local, no una blockchain.')}`}
-          </p>
+          </aside>
         )}
         <header className="cabecera">
           <Link className="marca" href="/">
@@ -62,11 +62,14 @@ export default async function Layout({ children }: { children: ReactNode }) {
             ? <ActionForm className="sesion" action={logOut}><span>{user.username}</span><button>{t('Salir')}</button></ActionForm>
             : <a className="entrar" href={demo ? '/#entrar' : '/auth/login'}>{t('Entrar')}</a>}
         </header>
-        <main id="contenido">
+        <main id="contenido" tabIndex={-1}>
           {flash && <Flash {...flash} />}
           {children}
         </main>
-        <footer className="pie"><p>{t('Proyecto académico de Victor Elexpe. No es un servicio oficial de la universidad.')}</p></footer>
+        <footer className="pie">
+          <p>{t('Proyecto académico de Victor Elexpe. No es un servicio oficial de la universidad.')}</p>
+          <Link href="/accessibility">{t('Accesibilidad')}</Link>
+        </footer>
       </body>
     </html>
   );

@@ -10,6 +10,7 @@ import { getTexts } from '@/i18n/server';
 import { Certificate, Invitation } from '@/models';
 import { classOf } from '@/services/roster';
 import { decideName, revokeCertificate, saveProgress } from '../../actions';
+import { NewTab } from '@/components/NewTab';
 
 export async function generateMetadata({ params }: PageProps<'/professor/courses/[id]'>) {
   return { title: (await requireCourse((await params).id)).course.name };
@@ -44,7 +45,7 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
       <div className="titular">
         <div>
           <h1>{course.name}</h1>
-          <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}</a></p>
+          <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>
         </div>
         <nav className="acciones" aria-label={t('Opciones del curso')}>
           <Link className="boton segundo" href={`${base}/import`}>{t('Importar alumnos')}</Link>

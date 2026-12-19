@@ -10,6 +10,7 @@ import { coursesIn, progressOf } from '@/services/programs';
 import { withSchools, type CourseWithSchool } from '@/services/staff';
 import type { Certificate as CertificateDoc, Course as CourseDoc, Program as ProgramDoc, Student } from '@/types';
 import { cancelNameRequest, deleteAccount, enrollMe, leaveCourse, saveDegree, saveName } from './actions';
+import { NewTab } from '@/components/NewTab';
 
 export const generateMetadata = () => titled('Mis cursos');
 
@@ -202,7 +203,7 @@ async function Courses({ courses, canEnroll }: { courses: CourseWithSchool[]; ca
           <h2>{name}</h2>
           {school && <p className="nota">{school.name}</p>}
           <p>{description}</p>
-          <p>{professorName}. <a href={website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}</a></p>
+          <p>{professorName}. <a href={website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>
           <div className="pie-panel">
             <span>{plural(tasks, 'tarea', 'tareas')}</span>
             <ActionForm action={enrollMe}>
