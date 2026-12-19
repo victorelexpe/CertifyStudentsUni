@@ -735,6 +735,7 @@ export const en: Record<string, string> = {
   'Buzón de la demo': 'Demo mailbox',
   'La demo no envía correos. Aquí ves los que habrías recibido.': 'The demo does not send emails. These are the ones you would have received.',
   'Todavía no hay ninguno.': 'There are none yet.',
+  'Dejar de recibir estos avisos': 'Stop receiving these notices',
   'Para dejar de recibir estos avisos:': 'To stop receiving these notices:',
   'Tu certificado de «{name}» está listo': 'Your certificate for “{name}” is ready',
   'Ya puedes descargarlo o compartirlo.': 'You can now download or share it.',

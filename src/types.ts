@@ -70,6 +70,8 @@ export type ActivityEntry = Omit<Activity, '_id' | 'courseId' | 'at' | 'professo
 /** Un aviso por correo: el contenido, sin dar formato, y cuándo toca enviarlo. */
 export interface Mail {
   _id: Id; to: string; lang: Lang; subject: string; lines: string[]; label: string; path: string;
+  course?: string; // el del certificado que anuncia
+  reason?: string; items?: { count: number; text: string; where?: string; path: string }[];
   attempts: number; nextAt: Date; sentAt?: Date; createdAt: Date;
 }
 export interface Recipient { _id: string; lang?: Lang; muted?: boolean; digestAt?: Date }

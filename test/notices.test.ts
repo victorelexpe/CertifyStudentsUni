@@ -55,7 +55,7 @@ test('avisa de cada decisión a quien le afecta, sin nombres de alumnos', async 
   accepted(await decide('return', 'Faltan horas'));
   const [returned] = await inbox('carmen.ruiz@example.com');
   assert.match(returned.subject, /ha devuelto los datos de «Web accesible»/);
-  assert.match(returned.lines.join(' '), /Motivo: Faltan horas/);
+  assert.match(returned.reason!, /^Faltan horas$/);
   assert.equal(returned.path, `/professor/courses/${courseId}`);
 
   accepted(await professor.call('editCourse', { ...courseForm({ ...academic, name: 'Web accesible' }), hours: 55, courseId }));
@@ -130,7 +130,7 @@ test('el resumen llega una vez al día, solo con algo nuevo o cada semana, y sin
   accepted(await professor.call('createCourse', courseForm(academic)));
   await Promise.all([remind(new Date()), remind(new Date())]); // dos servidores a la vez
   const [first] = await inbox('elena.vega@example.com');
-  assert.deepEqual(first.lines, ['Esto espera tu decisión:', 'Escuela A: 1 curso con datos académicos por revisar']);
+  assert.deepEqual(first.items, [{ count: 1, text: 'curso con datos académicos por revisar', where: 'Escuela A', path: `/school/${context.first._id}` }]);
   assert.equal(first.path, `/school/${context.first._id}`);
   assert.equal(await count(), 1);
   await remind(later(2));
@@ -158,6 +158,7 @@ test('envía por SMTP, reintenta si el servidor falla y descarta lo que rechaza'
     await Promise.all([noticesWith(good.url).deliver(), noticesWith(good.url).deliver()]);
     assert.equal(good.received.length, 1); // una sola vez
     assert.equal(good.received[0].to, mail.to);
+    assert.match(good.received[0].data, /Content-Id: <logo@certificados>/i);
     assert.match(good.received[0].data, /Auto-Submitted: auto-generated/i);
     assert.equal(await Mail.countDocuments(), 0);
 
@@ -185,7 +186,13 @@ test('envía por SMTP, reintenta si el servidor falla y descarta lo que rechaza'
   }
   assert.equal(logs.length, 3);
   assert.doesNotMatch(logs.join(), /ana\.garcia/);
-  const { html, text } = compose({ ...mail, lang: 'en' }, 'https://certificados.example');
+  const { html, text, attachments } = compose({
+    ...mail, lang: 'en', course: 'Redes <i>', reason: 'Cuesta $& <b>', items: [{ count: 2, text: 'certificados', where: 'A & B', path: '/rectorate' }],
+  }, 'https://certificados.example');
+  assert.match(html, /Redes &#60;i&#62;[\s\S]*Cuesta \$&#38; &#60;b&#62;[\s\S]*example\/rectorate[\s\S]*A &#38; B/);
+  assert.doesNotMatch(html, /src="(?!cid:)/); // nada se descarga al abrirlo
+  assert.match(text, /Reason: Cuesta \$& <b>[\s\S]*2 certificados \(A & B\): https:\/\/certificados\.example\/rectorate/);
+  assert.deepEqual(attachments.map(({ cid }) => cid), ['logo@certificados', 'escudo@certificados']);
   assert.match(html, /Línea &#60;script&#62;/);
   assert.match(text, /Abrir: https:\/\/certificados\.example\/student[\s\S]*To stop receiving these notices: https:\/\/certificados\.example\/notices/);
 });

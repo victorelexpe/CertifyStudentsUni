@@ -36,11 +36,13 @@ export default async function Notices() {
           <p className="entrada">{t('La demo no envía correos. Aquí ves los que habrías recibido.')}</p>
           {received.length ? (
             <div className="enlaces">
-              {received.map(({ _id, subject, lines, label, path, createdAt }) => (
+              {received.map(({ _id, subject, reason, lines, items, label, path, createdAt }) => (
                 <article key={String(_id)} className="panel avisos">
                   <p className="nota">{dateTime(createdAt)}</p>
                   <h3>{subject}</h3>
+                  {reason && <p>{t('Motivo: {reason}', { reason })}</p>}
                   {lines.map((line) => <p key={line}>{line}</p>)}
+                  {items?.map(({ count, text, where, path: link }) => <p key={link}><Link href={link}>{`${count} ${text}`}</Link>{where && ` (${where})`}</p>)}
                   <p><Link href={path}>{label}</Link></p>
                 </article>
               ))}

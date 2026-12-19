@@ -157,7 +157,7 @@ Si se configuran `SMTP_URL` y `MAIL_FROM`, la plataforma avisa de lo que espera 
 | Responsables de escuela | La Comisión decide sobre una microcredencial, o el rectorado rechaza un certificado que propusieron |
 | Responsables, Comisión y rectorado | Un resumen de lo pendiente, los días laborables desde las ocho: solo si hay algo nuevo, o cada semana mientras siga pendiente |
 
-- **Sin datos de más.** No llevan adjuntos ni nombres de alumnos, solo un enlace. El motivo de una devolución se incluye tal como se escribió.
+- **Sin datos de más.** No llevan certificados adjuntos ni nombres de alumnos, solo un enlace. El logotipo va dentro del propio correo, así que nada avisa de cuándo se abre. El motivo de una devolución se incluye tal como se escribió.
 - **Nunca frenan una decisión.** Los avisos esperan en una cola. Si el servidor de correo falla, se reintentan hasta diez veces.
 - **No dejan copia.** Se borran al enviarse. Los registros de error no guardan direcciones.
 - **Se pueden desactivar** en «Avisos por correo», al pie de la web.

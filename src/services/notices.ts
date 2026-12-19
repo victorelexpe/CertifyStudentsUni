@@ -3,12 +3,12 @@ import { isDuplicate } from '../errors.ts';
 import { textsFor, type Texts } from '../i18n/index.ts';
 import { awaitsCommission, reviewOf } from '../learning.ts';
 import { Approver, Certificate, Course, Mail, Program, Recipient, Staff, Student } from '../models/index.ts';
-import type { Certificate as CertificateDoc, Course as CourseDoc } from '../types.ts';
+import type { Certificate as CertificateDoc, Course as CourseDoc, Mail as MailDoc } from '../types.ts';
 import { createMailer } from './mailer.ts';
 
-type Content = { subject: string; lines: string[]; label: string; path: string };
+type Content = Pick<MailDoc, 'subject' | 'course' | 'lines' | 'reason' | 'items' | 'label' | 'path'>;
 /** Asuntos pendientes de un tipo: desde cuándo espera cada uno y cómo se cuentan. */
-interface Pending { path: string; since: Date[]; line: (texts: Texts, count: number) => string }
+interface Pending { path: string; since: Date[]; where?: string; text: (t: Texts['t'], count: number) => string }
 
 const EVERY = 30_000;
 const DAY = 86_400_000;
@@ -60,7 +60,8 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
     const students = await Student.find({ _id: { $in: studentIds } }).lean();
     await Promise.all(students.map(({ email }) => queue(email, ({ t }) => ({
       subject: t('Tu certificado de «{name}» está listo', { name: courseName }),
-      lines: [t('Tu certificado de «{name}» está listo', { name: courseName }) + '.', t('Ya puedes descargarlo o compartirlo.')],
+      course: courseName,
+      lines: [t('Ya puedes descargarlo o compartirlo.')],
       label: t('Ver mis certificados'),
       path: '/student/certificates',
     }))));
@@ -71,7 +72,8 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
     await queue(await emailOf(professorId, schoolId), ({ t }) => ({
       subject: reason ? t('La escuela ha devuelto los datos de «{name}»', { name })
         : micro ? t('La escuela ha avalado «{name}»', { name }) : t('La escuela ha aprobado los datos de «{name}»', { name }),
-      lines: reason ? [t('Motivo: {reason}', { reason }), t('Corrige los datos académicos del curso y volverán a la escuela.')]
+      reason,
+      lines: reason ? [t('Corrige los datos académicos del curso y volverán a la escuela.')]
         : [micro ? t('Ahora decide la Comisión de Títulos Propios.') : t('Saldrán en los certificados que emitas desde ahora.')],
       label: t('Abrir el curso'),
       path: `/professor/courses/${_id}`,
@@ -87,8 +89,9 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
     if (teacher) paths.set(teacher, `/professor/courses/${_id}`);
     await Promise.all([...paths].map(([email, path]) => queue(email, ({ t, date }) => ({
       subject: until ? t('La Comisión ha aprobado «{name}»', { name }) : t('La Comisión ha devuelto «{name}»', { name }),
+      reason,
       lines: until ? [t('La microcredencial ya admite alumnos. La aprobación vale hasta el {date}.', { date: date(until) })]
-        : [t('Motivo: {reason}', { reason: reason ?? '' }), t('El profesor puede corregirla. Después, la escuela tiene que avalarla otra vez.')],
+        : [t('El profesor puede corregirla. Después, la escuela tiene que avalarla otra vez.')],
       label: t('Abrir el curso'),
       path,
     }))));
@@ -99,7 +102,8 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
     const program = await Program.findById(courseId).lean();
     await queue(await emailOf(proposedBy, program?.schoolId), ({ t }) => ({
       subject: t('El rectorado ha rechazado un certificado de «{name}»', { name: courseName }),
-      lines: [t('Motivo: {reason}', { reason }), t('En la plataforma verás de qué alumno es. Cuando esté corregido, puedes volver a proponerlo.')],
+      reason,
+      lines: [t('En la plataforma verás de qué alumno es. Cuando esté corregido, puedes volver a proponerlo.')],
       label: t('Ver el certificado rechazado'),
       path: program ? `/school/${program.schoolId}/programs/${program._id}` : `/professor/courses/${courseId}`,
     }));
@@ -123,13 +127,13 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
           path: '/commission',
           since: courses.filter((course) => awaitsCommission(course) && !(userId && [course.professorId, course.approved?.byId].includes(userId)))
             .map(({ approved }) => approved!.at),
-          line: ({ plural }, count) => plural(count, 'microcredencial por decidir', 'microcredenciales por decidir'),
+          text: (t, count) => t(count === 1 ? 'microcredencial por decidir' : 'microcredenciales por decidir'),
         });
       } else {
         add(email, {
           path: '/rectorate',
           since: proposals.filter(({ proposedBy }) => !userId || proposedBy !== userId).map(({ issuedAt }) => issuedAt),
-          line: ({ plural }, count) => plural(count, 'certificado por firmar', 'certificados por firmar'),
+          text: (t, count) => t(count === 1 ? 'certificado por firmar' : 'certificados por firmar'),
         });
       }
     }
@@ -139,7 +143,8 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
         path: `/school/${school._id}`,
         since: courses.filter((course) => String(course.schoolId) === String(school._id) && reviewOf(course) === 'pending' && course.professorId !== userId)
           .map(({ learningSentAt }) => learningSentAt ?? new Date(0)),
-        line: ({ plural }, count) => `${school.name}: ${plural(count, 'curso con datos académicos por revisar', 'cursos con datos académicos por revisar')}`,
+        where: school.name,
+        text: (t, count) => t(count === 1 ? 'curso con datos académicos por revisar' : 'cursos con datos académicos por revisar'),
       });
     }
     return people;
@@ -161,10 +166,11 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
         if (isDuplicate(error)) continue;
         throw error;
       }
-      await queue(email, (texts) => ({
-        subject: texts.t('Tienes asuntos pendientes'),
-        lines: [texts.t('Esto espera tu decisión:'), ...pending.map(({ line, since }) => line(texts, since.length))],
-        label: texts.t('Abrir la plataforma'),
+      await queue(email, ({ t }) => ({
+        subject: t('Tienes asuntos pendientes'),
+        lines: [t('Esto espera tu decisión:')],
+        items: pending.map(({ since, text, where, path }) => ({ count: since.length, text: text(t, since.length), where, path })),
+        label: t('Abrir la plataforma'),
         path: pending.length === 1 ? pending[0].path : '/',
       }));
     }
