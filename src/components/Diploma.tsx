@@ -1,10 +1,13 @@
 import { getTexts } from '@/i18n/server';
+import { factsOf } from '@/learning';
 import type { Diploma as DiplomaData } from '@/types';
 import { Sheet, type SheetProps } from './Sheet';
 
 /** Textos y datos del certificado en el idioma de la petición. */
 export async function sheetOf(data: DiplomaData): Promise<Omit<SheetProps, 'name'>> {
-  const { t, date } = await getTexts();
+  const texts = await getTexts();
+  const { t, date } = texts;
+  const { learning } = data;
   const program = Boolean(data.parts?.length);
   return {
     labels: {
@@ -21,6 +24,8 @@ export async function sheetOf(data: DiplomaData): Promise<Omit<SheetProps, 'name
     description: data.courseDescription,
     school: data.school,
     courses: data.parts?.map(({ courseName }) => courseName).join(' · '),
+    facts: learning && factsOf(learning, texts),
+    outcomes: learning?.outcomes.length ? `${t('Resultados de aprendizaje')}: ${learning.outcomes.join(' · ')}` : undefined,
     hash: data.hash,
     revoked: data.status === 'revoked',
   };

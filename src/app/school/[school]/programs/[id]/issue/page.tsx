@@ -3,6 +3,7 @@ import { requireProgram } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden, Previews } from '@/components/Certificate';
 import { getTexts, titled } from '@/i18n/server';
+import { totalOf } from '@/learning';
 import { candidatesOf } from '@/services/programs';
 import { proposeCertificates } from '../../../../actions';
 
@@ -24,6 +25,7 @@ export default async function Propose({ params, searchParams }: PageProps<'/scho
         courseDescription: program.description,
         professorName: managerName,
         parts: parts.map(({ courseName }) => ({ courseName })),
+        learning: totalOf(parts),
       },
     }));
   const back = <p className="volver"><Link href={`/school/${schoolId}/programs/${id}`}>{t('Volver al programa')}</Link></p>;

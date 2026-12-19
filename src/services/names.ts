@@ -44,3 +44,11 @@ export async function resolveRequest({ course, studentId, name, accept, professo
   if (!matchedCount) throw new AppError(409, 'La petición ha cambiado. Revísala de nuevo.');
   if (accept) await Activity.create({ courseId: course._id, action: 'renamed', studentId, professorName });
 }
+
+/** Quien borró su cuenta y conservó los certificados recupera al volver el nombre que ya le confirmaron. */
+export async function recoverName(studentId: string) {
+  const unnamed = { _id: studentId, displayName: { $exists: false } };
+  if (!await Student.exists(unnamed)) return;
+  const certificate = await Certificate.findOne({ studentId, status: 'issued' }).sort('-issuedAt').lean();
+  if (certificate) await Student.updateOne(unnamed, { displayName: certificate.studentName, nameConfirmed: true });
+}

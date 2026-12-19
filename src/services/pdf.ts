@@ -3,6 +3,7 @@ import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { textsFor, type Lang } from '../i18n/index.ts';
+import { factsOf } from '../learning.ts';
 import { sol } from '../sol.ts';
 import type { Certificate } from '../types.ts';
 
@@ -65,7 +66,9 @@ function fitted(doc: Pdf, text: string, { x, y, width, lines, size, min, face, c
 export async function renderCertificate(certificate: Certificate, { verifyUrl, demo, lang = 'es' }: {
   verifyUrl: string; demo: boolean; lang?: Lang;
 }) {
-  const { t, date } = textsFor(lang);
+  const texts = textsFor(lang);
+  const { t, date } = texts;
+  const { learning } = certificate;
   const qr = await QRCode.toBuffer(verifyUrl, { margin: 0, width: 400 });
   const doc = new PDFDocument({
     size: 'A4', layout: 'landscape', margin: 0, lang,
@@ -134,7 +137,7 @@ export async function renderCertificate(certificate: Certificate, { verifyUrl, d
   });
   tag('P', () => {
     y = fitted(doc, certificate.courseDescription, {
-      x, y: y + 7, width: column, lines: program ? 2 : 3, size: 11, min: 9, face: SANS, color: GREY,
+      x, y: y + 7, width: column, lines: program || learning ? 2 : 3, size: 11, min: 9, face: SANS, color: GREY,
     });
   });
 
@@ -142,8 +145,23 @@ export async function renderCertificate(certificate: Certificate, { verifyUrl, d
   if (program) {
     // Los cursos ocupan el sitio que quede. La lista completa, con enlaces, está en la página de comprobación.
     const names = certificate.parts.map(({ courseName }) => courseName).join('  ·  ');
-    tag('P', () => fitted(doc, names, {
-      x, y: y + 12, width: column, lines: Math.max(1, Math.floor((base - y - 30) / 15)), size: 11, min: 8, face: SANS, color: BLACK,
+    const room = base - y - (learning ? 50 : 30);
+    tag('P', () => {
+      y = fitted(doc, names, {
+        x, y: y + 12, width: column, lines: Math.max(1, Math.floor(room / 15)), size: 11, min: 8, face: SANS, color: BLACK,
+      });
+    });
+  }
+  if (learning) {
+    tag('P', () => {
+      y = fitted(doc, factsOf(learning, texts), { x, y: y + (program ? 6 : 12), width: column, lines: 1, size: 11, min: 8, face: SANS, color: BLACK });
+    });
+  }
+  // Solo en el hueco que quede sobre el sol: la lista completa está en la página de comprobación.
+  const lines = Math.floor((base - 52 - y) / 13);
+  if (learning?.outcomes.length && lines > 0) {
+    tag('P', () => fitted(doc, `${t('Resultados de aprendizaje')}: ${learning.outcomes.join('  ·  ')}`, {
+      x, y: y + 4, width: column, lines, size: 10, min: 8, face: SANS, color: GREY,
     }));
   }
   const detail = (label: string, value: string | number, left: number, top: number, size: number) => tag('P', () => {

@@ -8,13 +8,14 @@ import { Certificate, Course, Enrollment, Invitation, Student } from '@/models';
 import { resolveRequest } from '@/services/names';
 import { classOf, importRoster, previewRoster } from '@/services/roster';
 import type { School } from '@/types';
-import { taskCount, text, website } from '@/validation';
+import { learning, taskCount, text, website } from '@/validation';
 import { RosterPreview, RosterSource } from './RosterForm';
 
 const courseDetails = (form: FormData) => ({
   name: text(form.get('name'), 'Nombre', 120),
   description: text(form.get('description'), 'Descripción', 300),
   website: website(form.get('website')),
+  learning: learning(form),
 });
 
 /** Carreras marcadas en el formulario; solo valen las de la escuela del curso. */
@@ -60,7 +61,7 @@ export async function editCourse(_: ActionState, form: FormData) {
         throw new AppError(409, 'Debe haber más de {count} tareas: es lo que lleva ya un alumno.', { count: top.completedTasks });
       }
     }
-    await Course.updateOne({ _id: course._id }, { ...changes, tasks });
+    await Course.updateOne({ _id: course._id }, { $set: { ...changes, tasks }, ...(!changes.learning && { $unset: { learning: 1 } }) });
     await record(course._id, staffName, [{ action: 'edited' }]);
     await flash('Curso actualizado. Los certificados ya emitidos no cambian.');
     return `/professor/courses/${course._id}`;

@@ -3,8 +3,10 @@ import { notFound } from 'next/navigation';
 import { after, userAgent } from 'next/server';
 import { Banner } from '@/components/Banner';
 import { Diploma } from '@/components/Diploma';
+import { Outcomes } from '@/components/Learning';
 import { container } from '@/container';
 import { getTexts } from '@/i18n/server';
+import { factsOf } from '@/learning';
 import { countView, openShare } from '@/services/shares';
 import type { Verification } from '@/services/certificates';
 import { getUser } from '@/session';
@@ -41,7 +43,8 @@ export default async function Shared({ params }: PageProps<'/share/[token]'>) {
   const [user, agent] = [await getUser(), userAgent({ headers: await headers() })];
   // No cuentan el propio alumno ni las vistas previas de las aplicaciones de mensajería.
   if (user?.id !== share.studentId && !agent.isBot) after(() => countView(share._id));
-  const { t, date } = await getTexts();
+  const texts = await getTexts();
+  const { t, date } = texts;
   const checked = await Promise.all(share.certificateIds.map((id) => container().certificates.verify(id)));
   const holder = checked.find(({ certificate }) => certificate)?.certificate?.studentName;
   return (
@@ -58,6 +61,8 @@ export default async function Shared({ params }: PageProps<'/share/[token]'>) {
                 {certificate && <b>{certificate.courseName}</b>}
                 {t(STATES[result] ?? (result === 'unavailable' ? 'No se ha podido comprobar' : 'Este certificado no es fiable: no se muestran sus datos'))}
               </p>
+              {certificate?.learning && <p className="nota">{factsOf(certificate.learning, texts)}</p>}
+              <Outcomes learning={certificate?.learning} />
             </article>
           ))}
         </div>

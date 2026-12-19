@@ -2,7 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { requireCourse } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
-import { Hidden, IssuedCertificate } from '@/components/Certificate';
+import { Hidden, IssuedCertificate, KeptCertificates } from '@/components/Certificate';
 import { NotebookBar } from '@/components/NotebookBar';
 import { Table } from '@/components/Table';
 import { Tasks } from '@/components/Tasks';
@@ -34,6 +34,7 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
       finished: row.completedTasks >= course.tasks,
     };
   });
+  const kept = active.filter(({ status, studentId }) => status === 'issued' && !students.some(({ student }) => student._id === studentId));
   const requests = students.flatMap(({ student }) => (
     student.nameRequest && !student.nameRequest.rejected ? [{ student, name: student.nameRequest.name }] : []));
   const ready = rows.filter(({ finished, issued }) => finished && !issued).length;
@@ -110,6 +111,7 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
           </section>
         </div>
       ) : <div className="panel"><p>{t('Todavía no hay alumnos matriculados. Aparecerán aquí cuando se apunten.')}</p></div>}
+      <KeptCertificates certificates={kept} revoke={revokeCertificate} hidden={{ courseId: String(course._id) }} />
     </div>
   );
 }

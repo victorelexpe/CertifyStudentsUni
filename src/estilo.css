@@ -130,6 +130,7 @@ progress::-moz-progress-bar { background: var(--azul); }
 .hoja .que { margin-top: .3cqw; color: var(--azul); font-size: 3.1cqw; font-weight: 500; }
 .hoja .detalle { margin-top: .6cqw; max-height: 4.2cqw; overflow: hidden; color: var(--gris); font: 1.35cqw/1.45 "Libre Franklin", Arial, sans-serif; }
 .hoja .cursos { margin-top: 1.2cqw; max-height: 6.2cqw; color: var(--tinta); }
+.hoja .resultados { display: -webkit-box; max-height: none; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .hoja dl { position: absolute; left: 5.4cqw; bottom: 5cqw; display: flex; gap: 4cqw; }
 .hoja dt { color: var(--gris); font: 1.15cqw/1.5 "Libre Franklin", Arial, sans-serif; }
 .hoja dd { font-size: 1.85cqw; font-weight: 500; }
@@ -315,6 +316,22 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .paginas { margin-top: 20px; }
 td form { margin: 0; }
 
+.academicos { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--linea); }
+.academicos legend { float: left; width: 100%; font-size: 20px; }
+.academicos legend + * { clear: both; }
+.ficha .academicos label { display: block; min-height: 0; margin: 18px 0 6px; font-weight: 650; }
+.pareja { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: end; }
+.pareja select { width: 100%; }
+.ficha .destino label, .destino label { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; }
+.destino input { flex: none; margin-top: 5px; }
+.destino b { display: block; }
+.conservados { margin-top: 24px; }
+.aprendizaje { margin-top: 10px; font-size: 15px; }
+.aprendizaje p { font-weight: 650; }
+.aprendizaje ul { margin: 4px 0 0; padding-left: 20px; }
+.datos .puntos { padding-left: 18px; font-weight: 400; }
+.puntos li + li { margin-top: 6px; }
+
 .declaracion h2:not(:first-child) { margin-top: 28px; }
 .declaracion ul { margin: 8px 0 0; padding-left: 20px; }
 .declaracion li { margin-top: 6px; }
@@ -340,6 +357,7 @@ td form { margin: 0; }
 	.comprobar div, .nombre-form div { flex-direction: column; }
 	.comprobar button { min-height: 50px; }
 	.copiar { flex-direction: column; }
+	.pareja { grid-template-columns: 1fr; }
 	.comparacion { gap: 16px; }
 	.datos dl > div { grid-template-columns: 7.5em 1fr; }
 	.barra { padding: 16px 20px; }

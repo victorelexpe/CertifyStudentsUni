@@ -19,6 +19,7 @@ const EXAMPLE = {
   courseName: 'Introducción a blockchain',
   courseDescription: 'Redes permisionadas y contratos inteligentes.',
   professorName: 'Carmen Ruiz',
+  learning: { hours: 75, ects: 3, level: 6, mode: 'blended' as const, outcomes: [] },
   issuedAt: new Date('2026-06-15T10:00:00Z'),
 };
 const EXAMPLE_HASH = createHash('sha256').update(EXAMPLE.studentName).digest('hex');

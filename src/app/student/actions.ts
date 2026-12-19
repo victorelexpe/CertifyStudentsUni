@@ -7,6 +7,7 @@ import { Activity, Certificate, Course, Enrollment, School, Session, Share, Stud
 import { changeName } from '@/services/names';
 import { enroll } from '@/services/roster';
 import { signOut } from '@/session';
+import type { CertificateStatus } from '@/types';
 import { personName } from '@/validation';
 
 async function chosenCourse(form: FormData) {
@@ -73,11 +74,20 @@ export async function leaveCourse(_: ActionState, form: FormData) {
   });
 }
 
-export async function deleteAccount() {
+/**
+ * Borra la cuenta. El alumno decide si sus certificados desaparecen también o se pueden seguir comprobando.
+ * Los que conserva mantienen el identificador de su cuenta de acceso: si vuelve a entrar, los recupera.
+ */
+export async function deleteAccount(_: ActionState, form: FormData) {
   return attempt(async () => {
     const { _id: studentId } = await requireStudent();
+    const keep = field(form, 'certificates');
+    const registered: CertificateStatus[] = ['issued', 'revoked'];
+    if (!['keep', 'delete'].includes(keep) && await Certificate.exists({ studentId, status: { $in: registered } })) {
+      throw new AppError(400, 'Elige qué hacer con tus certificados.');
+    }
     await Enrollment.deleteMany({ studentId });
-    await Certificate.deleteMany({ studentId });
+    await Certificate.deleteMany(keep === 'keep' ? { studentId, status: { $nin: registered } } : { studentId });
     await Share.deleteMany({ studentId });
     await Activity.updateMany({ studentId }, { $unset: { studentId: 1 } });
     await Student.deleteOne({ _id: studentId });

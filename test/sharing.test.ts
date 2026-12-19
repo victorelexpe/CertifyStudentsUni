@@ -182,7 +182,7 @@ test('un enlace deja de funcionar al caducar, al anularlo y al borrar la cuenta'
   await visit(url).expect(404);
   accepted(await create());
   const again = (await Share.findOne().lean())!;
-  accepted(await student.call('deleteAccount'));
+  accepted(await student.call('deleteAccount', { certificates: 'keep' }));
   assert.equal(await Share.countDocuments(), 0);
   await visit(`/share/${again._id}`).expect(404);
 });

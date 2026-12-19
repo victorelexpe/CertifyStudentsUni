@@ -256,7 +256,7 @@ test('darse de baja y borrar la cuenta', async () => {
   accepted(await professor.call('issueCertificates', { courseId, student: 'demo-ana', 'name_demo-ana': 'Ana García' }));
   const { _id } = (await Certificate.findOne().lean())!;
   const elsewhere = await login('demo-ana');
-  accepted(await student.submit('/student', 'Borrar mi cuenta'), '/');
+  accepted(await student.submit('/student', 'Borrar mi cuenta', { certificates: 'delete' }), '/');
   for (const session of [student, elsewhere]) await session.get('/student').expect(307);
   await visit(`/verify/${_id}`).expect(404);
 });

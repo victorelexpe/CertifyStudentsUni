@@ -1,6 +1,7 @@
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden } from '@/components/Certificate';
 import { getTexts } from '@/i18n/server';
+import { LEVELS, MODES } from '@/learning';
 import type { CourseWithSchool } from '@/services/staff';
 import type { School } from '@/types';
 import { createCourse, editCourse } from './actions';
@@ -8,6 +9,7 @@ import { createCourse, editCourse } from './actions';
 /** Datos de un curso. Sin "course" crea uno nuevo. */
 export async function CourseForm({ course, school, tasksLocked }: { course?: CourseWithSchool; school?: School; tasksLocked?: boolean }) {
   const { t } = await getTexts();
+  const learning = course?.learning;
   return (
     <ActionForm className="panel ficha" action={course ? editCourse : createCourse}>
       <Hidden values={course ? { courseId: String(course._id) } : { school: String(school?._id) }} />
@@ -30,6 +32,43 @@ export async function CourseForm({ course, school, tasksLocked }: { course?: Cou
           ))}
         </fieldset>
       )}
+      <fieldset className="opciones academicos">
+        <legend>{t('Datos académicos')}</legend>
+        <p className="nota">{t('Opcionales. Son los que la UE pide a las microcredenciales: ayudan a que otra universidad o una empresa valore el certificado. Si rellenas uno, hacen falta todos menos los créditos.')}</p>
+        <div className="pareja">
+          <div>
+            <label htmlFor="hours">{t('Horas de trabajo')}</label>
+            <input id="hours" name="hours" type="number" min="1" max="2000" defaultValue={learning?.hours} aria-describedby="hours-note" />
+          </div>
+          <div>
+            <label htmlFor="ects">{t('Créditos ECTS (si tiene)')}</label>
+            <input id="ects" name="ects" type="number" min="0.5" max="80" step="0.5" defaultValue={learning?.ects} aria-describedby="hours-note" />
+          </div>
+        </div>
+        <p className="nota" id="hours-note">{t('Clases, estudio y evaluación. Cada crédito son entre 25 y 30 horas.')}</p>
+        <div className="pareja">
+          <div>
+            <label htmlFor="level">{t('Nivel europeo (EQF)')}</label>
+            <select id="level" name="level" defaultValue={learning?.level ?? ''}>
+              <option value="">{t('Sin indicar')}</option>
+              {LEVELS.map(({ value, label }) => <option key={value} value={value}>{t(label)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="mode">{t('Modalidad')}</label>
+            <select id="mode" name="mode" defaultValue={learning?.mode ?? ''}>
+              <option value="">{t('Sin indicar')}</option>
+              {Object.entries(MODES).map(([value, { label }]) => <option key={value} value={value}>{t(label)}</option>)}
+            </select>
+          </div>
+        </div>
+        <label htmlFor="assessment">{t('Forma de evaluación')}</label>
+        <input id="assessment" name="assessment" defaultValue={learning?.assessment} maxLength={150} placeholder={t('Ej.: Prácticas y examen final')} />
+        <label htmlFor="outcomes">{t('Resultados de aprendizaje')}</label>
+        <textarea id="outcomes" name="outcomes" defaultValue={learning?.outcomes.join('\n')} rows={4} aria-describedby="outcomes-note"
+          placeholder={t('Ej.: Diseñar una red permisionada')} />
+        <p className="nota" id="outcomes-note">{t('Qué sabrá hacer quien lo complete. Uno por línea, 8 como mucho.')}</p>
+      </fieldset>
       <button className="boton">{course ? t('Guardar cambios') : t('Crear curso')}</button>
     </ActionForm>
   );

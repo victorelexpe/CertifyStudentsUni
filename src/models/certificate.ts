@@ -1,6 +1,7 @@
 import { Schema } from 'mongoose';
 import type { Certificate as Doc } from '../types.ts';
 import { define } from './define.ts';
+import { learning } from './learning.ts';
 
 const schema = new Schema({
   _id: String, // UUID público de la credencial
@@ -16,6 +17,7 @@ const schema = new Schema({
   school: String, // los anteriores a las escuelas no la tienen
   // Solo en los programas: los certificados de curso que lo componen.
   parts: [{ _id: false, certificateId: String, courseName: String, hash: String }],
+  learning, // en un programa, la suma de horas y créditos de sus cursos
   issuer: { type: String, required: true },
   issuedAt: { type: Date, required: true },
   salt: { type: String, required: true },

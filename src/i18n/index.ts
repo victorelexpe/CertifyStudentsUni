@@ -26,6 +26,7 @@ export function textsFor(lang: Lang) {
     lang,
     t: (text: string, params?: Params) => translate(lang, text, params),
     plural: (count: number, one: string, many: string) => `${count} ${translate(lang, count === 1 ? one : many)}`,
+    number: (value: number) => value.toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES'),
     date: format({ dateStyle: 'long' }),
     dateTime: format({ dateStyle: 'medium', timeStyle: 'short' }),
   };

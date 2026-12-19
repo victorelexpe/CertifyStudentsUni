@@ -89,6 +89,12 @@ Es un reconocimiento propio, no un certificado académico oficial: no lleva nota
 
 Lo confirma la universidad, no el alumno: llega en la lista que importa un profesor o queda confirmado cuando el profesor lo revisa y emite. Hasta entonces el alumno puede escribirlo. Después solo puede pedir una corrección, que acepta o rechaza cualquier profesor de sus cursos. Los certificados ya emitidos conservan el nombre que tenían.
 
+### Datos académicos
+
+Al crear un curso se puede indicar la carga de trabajo en horas y créditos ECTS, el nivel del Marco Europeo de Cualificaciones, la modalidad, la forma de evaluación y los resultados de aprendizaje. Son datos que la [Recomendación del Consejo de la UE sobre microcredenciales](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32022H0627(02)) pide para que otra institución pueda valorar lo aprendido. La plataforma comprueba que cada crédito equivalga a entre 25 y 30 horas, como fija el Real Decreto 1125/2003.
+
+Salen en el PDF, en la página pública y en las dos credenciales digitales, con los vocabularios oficiales de la UE. Forman parte de la huella, así que no se pueden cambiar después. Un programa suma las horas y los créditos de sus cursos si todos los indican. Los certificados anteriores no cambian.
+
 ### Compartir certificados
 
 El alumno elige qué certificados enseña, para quién y durante cuánto tiempo (7, 30 o 90 días), y obtiene un enlace y un QR. Quien lo abre no necesita cuenta: ve cada certificado comprobado en ese momento contra el registro, así que una revocación aparece al instante. El alumno sabe cuántas veces se ha abierto y puede anularlo.
@@ -193,7 +199,8 @@ npm run typecheck
 - La fecha de emisión de un certificado de programa es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.
 - Las escuelas comparten una sola organización en Fabric: la separación entre ellas la aplica la plataforma, no la blockchain.
 - El nombre confirmado es el que da por bueno un profesor: la plataforma no lo contrasta con el DNI ni con la secretaría.
-- Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.
+- Al borrar la cuenta, el alumno elige entre borrar también sus certificados, y entonces en Fabric solo queda la huella, o conservarlos. Si los conserva, se guardan con su nombre y el identificador de su cuenta de acceso, el profesor los puede revocar y el alumno los recupera si vuelve a entrar.
+- Los datos académicos los declara el profesor. Una microcredencial oficial necesita además que la universidad la apruebe y aplique su sistema de garantía de calidad; la plataforma no lo comprueba.
 - Una credencial digital de programa solo indica si se ha revocado el propio programa. Si se revoca uno de sus cursos, el aviso está en la página pública.
 - El QR y las credenciales usan `PUBLIC_URL`: con `localhost` solo se comprueban en el mismo equipo.
 - Una credencial digital ya descargada sigue siendo válida aunque el alumno borre su cuenta, porque no depende de la base de datos.

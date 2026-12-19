@@ -14,13 +14,15 @@ export interface SheetProps {
   description: string;
   school?: string;
   courses?: string;
+  facts?: string;
+  outcomes?: string;
   sample?: string;
   hash?: string;
   revoked?: boolean;
 }
 
 /** El certificado: la misma composición que el PDF, a cualquier tamaño. Vale en el servidor y en el navegador. */
-export function Sheet({ labels, details, name, course, description, school, courses, sample, hash, revoked }: SheetProps) {
+export function Sheet({ labels, details, name, course, description, school, courses, facts, outcomes, sample, hash, revoked }: SheetProps) {
   return (
     <div className={revoked ? 'diploma anulado' : 'diploma'}>
       <div className="hoja">
@@ -38,6 +40,8 @@ export function Sheet({ labels, details, name, course, description, school, cour
           <p className="que">{course}</p>
           <p className="detalle">{description}</p>
           {courses && <p className="detalle cursos">{courses}</p>}
+          {facts && <p className="detalle cursos">{facts}</p>}
+          {outcomes && <p className="detalle resultados">{outcomes}</p>}
           <dl>{details.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {hash && <Sol hash={hash} label={labels.seal} />}
         </div>

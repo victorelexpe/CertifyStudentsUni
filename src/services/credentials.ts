@@ -4,8 +4,9 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 import { gzipSync } from 'node:zlib';
 import { CredentialStatus } from '../models/index.ts';
 import type { Config } from '../config.ts';
-import type { Certificate } from '../types.ts';
+import type { Certificate, Learning } from '../types.ts';
 import { isDuplicate } from '../errors.ts';
+import { MODES } from '../learning.ts';
 
 interface Signable {
   id: string; issuer: { id: string }; validFrom: string; credentialSubject: { id: string; [claim: string]: unknown }; [claim: string]: unknown;
@@ -16,9 +17,15 @@ const base64url = (value: string) => Buffer.from(value).toString('base64url');
 const seconds = (date: Date | string | number) => Math.floor(new Date(date).getTime() / 1000);
 /** Identificador estable de una escuela a partir de su nombre, que es lo que queda en el certificado. */
 const schoolId = (name: string) => `urn:certificados:escuela:${createHash('sha256').update(name).digest('hex').slice(0, 32)}`;
-const criteria = ({ parts, completedTasks, professorName }: Certificate) => (parts?.length
-  ? `Completar los cursos: ${parts.map(({ courseName }) => courseName).join('; ')}.`
-  : `Completar las ${completedTasks} tareas del curso, impartido por ${professorName}.`);
+const criteria = ({ parts, completedTasks, professorName, learning }: Certificate) => [
+  parts?.length
+    ? `Completar los cursos: ${parts.map(({ courseName }) => courseName).join('; ')}.`
+    : `Completar las ${completedTasks} tareas del curso, impartido por ${professorName}.`,
+  learning && `Carga de trabajo: ${learning.hours} horas.`,
+  learning?.mode && `Modalidad: ${MODES[learning.mode].label.toLowerCase()}.`,
+  learning?.assessment && `Evaluación: ${learning.assessment}.`,
+  learning?.outcomes.length && `Resultados de aprendizaje: ${learning.outcomes.join('; ')}.`,
+].filter(Boolean).join(' ').replaceAll('..', '.');
 /** Sin milésimas: la fecha debe coincidir con la del JWT, que va en segundos. */
 const instant = (date: Date | number) => new Date(seconds(date) * 1000).toISOString().replace('.000Z', 'Z');
 
@@ -100,6 +107,7 @@ export function createCredentialService({ config }: { config: Config }) {
         identifier: [{
           type: 'IdentityObject', hashed: false, identityType: 'name', identityHash: certificate.studentName,
         }],
+        ...(certificate.learning?.ects && { creditsEarned: certificate.learning.ects }),
         achievement: {
           id: `urn:certificados:${certificate.parts?.length ? 'programa' : 'curso'}:${certificate.courseId}`,
           type: ['Achievement'],
@@ -109,6 +117,15 @@ export function createCredentialService({ config }: { config: Config }) {
           inLanguage: 'es',
           ...(certificate.school && {
             creator: { id: schoolId(certificate.school), type: ['Profile'], name: certificate.school, parentOrg: issuer(certificate.issuer) },
+          }),
+          ...(certificate.learning?.ects && { creditsAvailable: certificate.learning.ects }),
+          ...(certificate.learning?.level && {
+            alignment: [{
+              type: ['Alignment'],
+              targetName: `EQF level ${certificate.learning.level}`,
+              targetUrl: `${SNB}/eqf/${certificate.learning.level}`,
+              targetFramework: 'European Qualifications Framework',
+            }],
           }),
           criteria: { narrative: criteria(certificate) },
         },
@@ -206,6 +223,37 @@ const concept = (scheme: string, code: string, label: string, inScheme = scheme)
 });
 let picture: string | undefined; // se lee una sola vez
 
+/** Créditos, horas, nivel, modalidad, evaluación y resultados, con los vocabularios oficiales de la UE. */
+function specification(certificate: Certificate, { hours, ects, level, mode, assessment, outcomes }: Learning) {
+  const uid = (name: string) => `urn:epass:${name}`;
+  const es = (text: string) => ({ es: text });
+  const credit = (id: string) => ({
+    id: uid(id), type: 'CreditPoint', framework: concept(`${SNB}/education-credit`, '6fcec5c5af', 'ECTS', `${SNB}/education-credit/25831c2`), point: String(ects),
+  });
+  return {
+    ...(ects && { creditReceived: credit('creditPoint:1') }),
+    specifiedBy: {
+      id: uid('learningAchievementSpec:1'),
+      // Solo una cualificación admite el nivel EQF. Es parcial: un curso no equivale a un título.
+      ...(level ? {
+        type: 'Qualification',
+        isPartialQualification: true,
+        eqfLevel: concept(`${SNB}/eqf`, String(level), `Level ${level}`, `${SNB}/eqf/25831c2`),
+      } : { type: 'LearningAchievementSpecification' }),
+      title: es(certificate.courseName),
+      volumeOfLearning: `PT${hours}H`,
+      ...(ects && { creditPoint: credit('creditPoint:2') }),
+      ...(mode && { mode: concept(`${SNB}/learning-assessment`, MODES[mode].code, MODES[mode].english, `${SNB}/learning-assessment/25831c2`) }),
+      ...(assessment && {
+        provenBy: { id: uid('learningAssessmentSpec:1'), type: 'LearningAssessmentSpecification', title: es(assessment) },
+      }),
+      ...(outcomes.length && {
+        learningOutcome: outcomes.map((outcome, index) => ({ id: uid(`learningOutcome:${index + 1}`), type: 'LearningOutcome', title: es(outcome) })),
+      }),
+    },
+  };
+}
+
 /**
  * Credencial con el Modelo Europeo de Aprendizaje (ELM 3), lista para subir al emisor de Europass.
  * Va sin sellar: solo es oficial cuando la universidad le pone su sello electrónico eIDAS.
@@ -288,6 +336,7 @@ function europass(certificate: Certificate, config: Config) {
           type: 'LearningAchievement',
           title: es(certificate.courseName),
           description: es(certificate.courseDescription),
+          ...(certificate.learning && specification(certificate, certificate.learning)),
           awardedBy: {
             id: uid('awardingProcess:1'),
             type: 'AwardingProcess',

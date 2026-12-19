@@ -57,6 +57,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/student'>)
   const { enrollments, programs, certified, schools, degree, mine, others, filters, filter } = data;
   const { t, plural } = await getTexts();
   const confirmed = await isConfirmed(student);
+  const hasCertificates = await Certificate.exists({ studentId: student._id, status: { $in: ['issued', 'revoked'] } });
   const request = student.nameRequest;
   const canEnroll = Boolean(student.displayName);
   return (
@@ -173,7 +174,20 @@ export default async function Dashboard({ searchParams }: PageProps<'/student'>)
       <details className="peligro cuenta">
         <summary>{t('Borrar mi cuenta')}</summary>
         <ActionForm className="panel" action={deleteAccount}>
-          <p>{t('Se borrarán tu perfil, tus matrículas y tus certificados. Los PDF que ya hayas descargado dejarán de poder comprobarse. No se puede deshacer.')}</p>
+          <p>{t('Se borrarán tu perfil, tus matrículas y tus enlaces para compartir. No se puede deshacer.')}</p>
+          {hasCertificates && (
+            <fieldset className="opciones destino">
+              <legend>{t('Qué hacemos con tus certificados')}</legend>
+              <label>
+                <input type="radio" name="certificates" value="keep" required />
+                <span><b>{t('Conservarlos')}</b>{t('Se podrán seguir comprobando, con tu nombre. Descárgalos antes: sin cuenta no podrás. Si algún día vuelves a entrar, los recuperas y puedes borrarlos.')}</span>
+              </label>
+              <label>
+                <input type="radio" name="certificates" value="delete" required />
+                <span><b>{t('Borrarlos también')}</b>{t('Los PDF que ya hayas descargado dejarán de poder comprobarse.')}</span>
+              </label>
+            </fieldset>
+          )}
           <button className="boton rojo">{t('Borrar mi cuenta')}</button>
         </ActionForm>
       </details>

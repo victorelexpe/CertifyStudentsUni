@@ -27,10 +27,14 @@ async function seed() {
   const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
   const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
   const [security, networks, charts] = await Course.create([
-    { ...carmen, degreeIds: [computing._id], name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5 },
-    { ...carmen, degreeIds: [computing._id, data._id], name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3 },
-    { ...carmen, degreeIds: [data._id], name: 'Visualización de datos', description: 'Gráficos claros para explicar resultados.', website: 'https://example.com/visualizacion', tasks: 4 },
-    { ...javier, degreeIds: telecom.degrees.map(({ _id }) => _id), name: 'Señales biomédicas', description: 'Adquisición y análisis de señales del cuerpo humano.', website: 'https://example.com/senales', tasks: 4 },
+    { ...carmen, degreeIds: [computing._id], name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5,
+      learning: { hours: 100, ects: 4, level: 6, mode: 'onsite', assessment: 'Prácticas de laboratorio y examen final', outcomes: ['Analizar los riesgos de una red', 'Configurar un cortafuegos', 'Responder a un incidente'] } },
+    { ...carmen, degreeIds: [computing._id, data._id], name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3,
+      learning: { hours: 75, ects: 3, level: 6, mode: 'blended', assessment: 'Tres prácticas y un proyecto', outcomes: ['Explicar cuándo conviene una red permisionada', 'Programar y probar un contrato inteligente', 'Desplegarlo en Hyperledger Fabric'] } },
+    { ...carmen, degreeIds: [data._id], name: 'Visualización de datos', description: 'Gráficos claros para explicar resultados.', website: 'https://example.com/visualizacion', tasks: 4,
+      learning: { hours: 50, ects: 2, level: 6, mode: 'online', assessment: 'Cuatro entregas y una presentación', outcomes: ['Elegir el gráfico adecuado para cada dato', 'Detectar gráficos engañosos', 'Presentar conclusiones a quien no es especialista'] } },
+    { ...javier, degreeIds: telecom.degrees.map(({ _id }) => _id), name: 'Señales biomédicas', description: 'Adquisición y análisis de señales del cuerpo humano.', website: 'https://example.com/senales', tasks: 4,
+      learning: { hours: 80, ects: 3, level: 7, mode: 'onsite', assessment: 'Prácticas con señales reales', outcomes: ['Registrar un electrocardiograma', 'Filtrar el ruido de una señal'] } },
   ], { ordered: true });
   const people = [
     ['demo-ana', 'ana.garcia', 'Ana García López'],

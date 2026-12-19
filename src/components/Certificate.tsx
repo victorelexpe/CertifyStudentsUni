@@ -7,6 +7,7 @@ import type { Certificate, Diploma as DiplomaData, Student } from '@/types';
 import { ActionForm } from './ActionForm';
 import { Diploma } from './Diploma';
 import { Sol } from './Sheet';
+import { Table } from './Table';
 
 /** Enlaces a un certificado en vigor. Los archivos se descargan: no pasan por el enrutador. */
 export async function CertificateLinks({ id }: { id: string }) {
@@ -40,6 +41,30 @@ export async function IssuedCertificate({ certificate, revoke, hidden, warning }
         </ActionForm>
       </details>
     </div>
+  );
+}
+
+/** Certificados en vigor de quien borró su cuenta y quiso conservarlos: la universidad debe poder revocarlos. */
+export async function KeptCertificates({ certificates, affected, ...revocation }: {
+  certificates: Certificate[]; affected?: Set<string>; revoke: FormAction; hidden: Record<string, string>;
+}) {
+  const { t } = await getTexts();
+  if (!certificates.length) return null;
+  return (
+    <section className="panel clase conservados">
+      <div className="barra"><p><b>{t('Cuentas borradas')}</b> {t('Estos alumnos borraron su cuenta y conservaron el certificado.')}</p></div>
+      <Table head={[t('Titular'), t('Certificado')]}>
+        {certificates.map((certificate) => (
+          <tr key={certificate._id}>
+            <th scope="row">{certificate.studentName}</th>
+            <td>
+              <IssuedCertificate certificate={certificate} {...revocation}
+                warning={affected?.has(certificate._id) ? t('Uno de sus cursos ya no está en vigor. Decide si lo revocas.') : undefined} />
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </section>
   );
 }
 

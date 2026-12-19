@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import type { Mode } from './learning.ts';
 
 type Id = Types.ObjectId;
 export type Role = 'student' | 'professor';
@@ -18,8 +19,12 @@ export interface Student {
 export interface Share {
   _id: string; studentId: string; certificateIds: string[]; audience: string; expiresAt: Date; views: number; lastViewAt?: Date;
 }
+/** Carga de trabajo, resultados y evaluación. Los programas solo tienen horas y créditos. */
+export interface Learning {
+  hours: number; ects?: number; level?: number; mode?: Mode; assessment?: string; outcomes: string[];
+}
 export interface Course {
-  _id: Id; name: string; description: string; website?: string; tasks: number;
+  _id: Id; name: string; description: string; website?: string; tasks: number; learning?: Learning;
   schoolId?: Id; degreeIds: Id[]; professorId: string; professorName: string;
 }
 export interface Program {
@@ -34,7 +39,7 @@ export type CertificateStatus = 'pending' | 'proposed' | 'issued' | 'rejected' |
 /** Lo que se ve en el documento. Antes de emitirlo, como vista previa, aún no hay huella ni fecha. */
 export interface Diploma {
   studentName: string; courseName: string; courseDescription: string; professorName: string;
-  school?: string; parts?: { courseName: string }[]; issuedAt?: Date; hash?: string; status?: CertificateStatus;
+  school?: string; parts?: { courseName: string }[]; issuedAt?: Date; hash?: string; status?: CertificateStatus; learning?: Learning;
 }
 export interface Certificate extends Diploma {
   _id: string; studentId: string; courseId: Id; completedTasks: number; parts: Part[];

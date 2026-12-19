@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { container } from './container.ts';
 import { Session, Student } from './models/index.ts';
+import { recoverName } from './services/names.ts';
 import { acceptInvitations } from './services/roster.ts';
 import { claimStaff } from './services/staff.ts';
 import type { User } from './types.ts';
@@ -22,6 +23,7 @@ export const getUser = cache(async (): Promise<User | null> => {
 export async function signIn(user: User) {
   if (user.role === 'student') {
     await Student.updateOne({ _id: user.id }, { username: user.username, email: user.email }, { upsert: true });
+    await recoverName(user.id);
     await acceptInvitations(user);
   } else {
     await claimStaff(user);

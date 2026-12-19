@@ -2,7 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { requireProgram } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
-import { Hidden, IssuedCertificate } from '@/components/Certificate';
+import { Hidden, IssuedCertificate, KeptCertificates } from '@/components/Certificate';
 import { Table } from '@/components/Table';
 import { getTexts } from '@/i18n/server';
 import { Certificate, Course } from '@/models';
@@ -19,9 +19,14 @@ export default async function Program({ params }: PageProps<'/school/[school]/pr
   const { school: schoolId, id } = await params;
   const { program } = await requireProgram(schoolId, id);
   const { t, plural } = await getTexts();
-  const [courses, rows, used] = await Promise.all([
+  const [courses, rows, used, issued] = await Promise.all([
     Course.find({ schoolId }).sort('name').lean(), candidatesOf(program), Certificate.exists({ courseId: program._id }),
+    Certificate.find({ courseId: program._id, status: 'issued' }).lean(),
   ]);
+  const kept = issued.filter(({ studentId }) => !rows.some(({ student }) => student._id === studentId));
+  const keptParts = kept.flatMap(({ parts }) => parts.map(({ certificateId }) => certificateId));
+  const inForce = new Set(await Certificate.distinct('_id', { _id: { $in: keptParts }, status: 'issued' }));
+  const affected = new Set(kept.filter(({ parts }) => parts.some(({ certificateId }) => !inForce.has(certificateId))).map(({ _id }) => _id));
   const named = (ids: ProgramDoc['required']) => courses.filter(({ _id }) => ids.some((item) => item.equals(_id)))
     .map(({ name }) => name).join(', ');
   const ready = rows.filter((row) => row.ready).length;
@@ -81,6 +86,7 @@ export default async function Program({ params }: PageProps<'/school/[school]/pr
           </section>
         </>
       ) : <div className="panel vacio"><p>{t('Aparecerán aquí los alumnos con certificado en alguno de sus cursos.')}</p></div>}
+      <KeptCertificates certificates={kept} affected={affected} revoke={revokeProgramCertificate} hidden={hidden} />
 
       {!used && (
         <details className="peligro cuenta">

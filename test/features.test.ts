@@ -53,7 +53,7 @@ test('credencial digital firmada, con revocación que sobrevive al borrado de la
   accepted(await revoke(_id));
   await student.get(url).expect(409);
   assert.equal(await isRevoked(credential), true);
-  accepted(await student.call('deleteAccount'));
+  accepted(await student.call('deleteAccount', { certificates: 'delete' }));
   assert.equal(await isRevoked(credential), true);
 });
 
@@ -138,7 +138,7 @@ test('el historial cuenta lo ocurrido y olvida a quien borra su cuenta', async (
     assert.ok(page.includes(text), text);
   }
   await (await login('demo-profesor')).get(`${base}/activity`).expect(404);
-  accepted(await student.call('deleteAccount'));
+  accepted(await student.call('deleteAccount', { certificates: 'delete' }));
   const after = /<tbody>.*<\/tbody>/s.exec(await professor.page(`${base}/activity`))![0]; // sin el aviso de la revocación
   assert.doesNotMatch(after, /Ana García|demo-ana/);
   assert.match(after, /Cuenta borrada/);

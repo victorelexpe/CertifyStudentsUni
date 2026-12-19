@@ -29,6 +29,7 @@ export default async function Issue({ params, searchParams }: PageProps<'/profes
         courseName: course.name,
         courseDescription: course.description,
         professorName: course.professorName,
+        learning: course.learning,
       },
     }));
   const back = <p className="volver"><Link href={`/professor/courses/${course._id}`}>{t('Volver al curso')}</Link></p>;
