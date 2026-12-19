@@ -1,15 +1,18 @@
 import type { Types } from 'mongoose';
-import { Activity, Enrollment, Invitation, Student } from '../models/index.ts';
+import { Activity, Certificate, Enrollment, Invitation, Student } from '../models/index.ts';
 import type { Course, Student as StudentDoc, User } from '../types.ts';
 import { personName, isEmail } from '../validation.ts';
 import { confirmedAmong, confirmFromList } from './names.ts';
 import { AppError } from '../errors.ts';
 
-export interface RosterRow { email: string; name: string; problem?: string }
+export interface RosterRow { email: string; name: string; problem?: string; completed?: number } // tareas hechas, si se saben
 export interface PreviewRow extends RosterRow {
   state: 'error' | 'enrolled' | 'confirm' | 'ready' | 'waiting' | 'invite'; student?: StudentDoc; confirmed?: boolean;
+  from: number; to: number; locked?: boolean; // tareas antes y después
 }
 type CourseId = Pick<Course, '_id'>;
+/** Filas que cambian algo. */
+export const changes = ({ state, from, to }: PreviewRow) => ['ready', 'confirm', 'invite'].includes(state) || to > from;
 
 const MAX_ROWS = 500;
 
@@ -48,7 +51,6 @@ export function readRoster(source: unknown): RosterRow[] {
   const hasHeader = !rows[0].some((cell) => cell.includes('@'));
   const header = hasHeader ? rows.shift()!.map(plain) : [];
   if (!rows.length) throw new AppError(400, 'La lista está vacía.');
-  if (rows.length > MAX_ROWS) throw new AppError(400, 'La lista tiene más de {max} alumnos. Divídela en varias.', { max: MAX_ROWS });
 
   const column = (pattern: RegExp) => header.findIndex((title) => pattern.test(title));
   let email = column(/correo|e-?mail/);
@@ -61,9 +63,15 @@ export function readRoster(source: unknown): RosterRow[] {
   if (!names.length && !hasHeader) names = rows[0].map((_, index) => index).filter((index) => index !== email);
   if (!names.length) throw new AppError(400, 'No se encuentra la columna del nombre.');
 
+  return checkRows(rows.map((row) => ({ email: row[email] || '', name: names.map((index) => row[index]).filter(Boolean).join(' ') })));
+}
+
+/** Señala las filas que no se pueden usar. */
+export function checkRows(rows: RosterRow[]) {
+  if (rows.length > MAX_ROWS) throw new AppError(400, 'La lista tiene más de {max} alumnos. Divídela en varias.', { max: MAX_ROWS });
   const seen = new Set<string>();
   return rows.map((row): RosterRow => {
-    const entry = { email: (row[email] || '').toLowerCase(), name: names.map((index) => row[index]).filter(Boolean).join(' ') };
+    const entry = { ...row, email: row.email.trim().toLowerCase() };
     if (!isEmail(entry.email)) return { ...entry, problem: 'Correo no válido' };
     if (seen.has(entry.email)) return { ...entry, problem: 'Correo repetido' };
     seen.add(entry.email);
@@ -79,28 +87,32 @@ const findByEmail = (emails: string[]) => Student.find({ email: { $in: emails } 
   .collation({ locale: 'en', strength: 2 }).lean();
 
 /** Dice qué pasará con cada fila, sin cambiar nada. */
-export async function previewRoster(course: CourseId, source: unknown): Promise<PreviewRow[]> {
-  const rows = readRoster(source);
+export async function previewRoster(course: CourseId, rows: RosterRow[]): Promise<PreviewRow[]> {
   const emails = rows.filter(({ problem }) => !problem).map(({ email }) => email);
-  const [students, invited] = await Promise.all([
+  const [students, invited, certified] = await Promise.all([
     findByEmail(emails),
     Invitation.find({ courseId: course._id, email: { $in: emails } }).lean(),
+    Certificate.distinct('studentId', { courseId: course._id, active: true }),
   ]);
-  const enrolled = new Set((await Enrollment.find({
+  const enrolled = new Map((await Enrollment.find({
     courseId: course._id, studentId: { $in: students.map(({ _id }) => _id) },
-  }).lean()).map(({ studentId }) => studentId));
+  }).lean()).map(({ studentId, completedTasks }) => [studentId, completedTasks]));
   const confirmed = await confirmedAmong(students);
   const byEmail = new Map(students.map((student) => [student.email.toLowerCase(), student]));
-  const waiting = new Set(invited.map(({ email }) => email));
+  const waiting = new Map(invited.map(({ email, completedTasks }) => [email, completedTasks ?? 0]));
   return rows.map((row): PreviewRow => {
-    if (row.problem) return { ...row, state: 'error' };
+    if (row.problem) return { ...row, state: 'error', from: 0, to: 0 };
     const student = byEmail.get(row.email);
+    const from = (student ? enrolled.get(student._id) : waiting.get(row.email)) ?? 0;
+    // El avance solo sube: el profesor puede haber apuntado algo que la lista no sabe.
+    const locked = Boolean(student && certified.includes(student._id));
+    const progress = { from, to: locked ? from : Math.max(from, row.completed ?? 0), locked };
     if (student) {
-      const known = { ...row, student, confirmed: confirmed.has(student._id) };
+      const known = { ...row, ...progress, student, confirmed: confirmed.has(student._id) };
       if (!enrolled.has(student._id)) return { ...known, state: 'ready' };
       return { ...known, state: known.confirmed ? 'enrolled' : 'confirm' };
     }
-    return { ...row, state: waiting.has(row.email) ? 'waiting' : 'invite' };
+    return { ...row, ...progress, state: waiting.has(row.email) ? 'waiting' : 'invite' };
   });
 }
 
@@ -112,18 +124,28 @@ export async function enroll(studentId: string, courseId: Types.ObjectId, profes
   return upsertedCount > 0;
 }
 
-export async function importRoster(course: CourseId, source: unknown, professorName: string) {
+/** Sube el avance, salvo que haya cambiado mientras tanto. Devuelve si se ha cambiado. */
+async function advance(studentId: string, courseId: Types.ObjectId, from: number, to: number, professorName: string) {
+  if (to <= from) return false;
+  const { matchedCount } = await Enrollment.updateOne({ studentId, courseId, completedTasks: from }, { completedTasks: to });
+  if (matchedCount) await Activity.create({ studentId, courseId, action: 'progress', professorName, from, to });
+  return matchedCount > 0;
+}
+
+export async function importRoster(course: CourseId, source: RosterRow[], professorName: string) {
   const rows = await previewRoster(course, source);
-  const result = { enrolled: 0, invited: 0, confirmed: 0 };
-  for (const { state, student, email, name } of rows) {
+  const result = { enrolled: 0, invited: 0, confirmed: 0, advanced: 0 };
+  for (const { state, student, email, name, from, to } of rows) {
     if (student && (state === 'ready' || state === 'confirm')) {
       if (await confirmFromList(student, name) && state === 'confirm') result.confirmed += 1;
       if (await enroll(student._id, course._id, professorName)) result.enrolled += 1;
-    } else if (state === 'invite') {
+    } else if (state === 'invite' || (state === 'waiting' && to > from)) {
       const key = { courseId: course._id, email };
-      const { upsertedCount } = await Invitation.updateOne(key, { $setOnInsert: { name } }, { upsert: true });
+      const { upsertedCount } = await Invitation.updateOne(key, { $setOnInsert: { name }, $set: { completedTasks: to } }, { upsert: true });
       result.invited += upsertedCount;
+      if (!upsertedCount) result.advanced += 1;
     }
+    if (student && await advance(student._id, course._id, from, to, professorName)) result.advanced += 1;
   }
   if (result.invited) {
     await Activity.create({ courseId: course._id, action: 'imported', professorName, to: result.invited });
@@ -135,11 +157,12 @@ export async function importRoster(course: CourseId, source: unknown, professorN
 export async function acceptInvitations({ id, email }: User) {
   if (!email) return;
   const invitations = await Invitation.find({ email: email.toLowerCase() }).populate<{ courseId: Course | null }>('courseId').lean();
-  for (const { _id, courseId: course, name } of invitations) {
+  for (const { _id, courseId: course, name, completedTasks = 0 } of invitations) {
     if (course) {
       const student = await Student.findById(id).lean();
       if (student) await confirmFromList(student, name);
       await enroll(id, course._id, course.professorName);
+      await advance(id, course._id, 0, Math.min(completedTasks, course.tasks), course.professorName);
     }
     await Invitation.deleteOne({ _id });
   }

@@ -1,7 +1,7 @@
 import { CsvFile } from '@/components/CsvFile';
 import { Table } from '@/components/Table';
 import { getTexts } from '@/i18n/server';
-import type { PreviewRow } from '@/services/roster';
+import { changes, type PreviewRow } from '@/services/roster';
 
 /** Primer paso: elegir o pegar la lista. */
 export async function RosterSource({ csv }: { csv?: string }) {
@@ -27,28 +27,35 @@ const RESULTS: Record<Exclude<PreviewRow['state'], 'error'>, string> = {
   enrolled: 'Ya está matriculado',
 };
 
-/** Segundo paso: qué pasará con cada fila. */
-export async function RosterPreview({ csv, rows }: { csv: string; rows: PreviewRow[] }) {
+/** Segundo paso: qué pasará con cada fila. "source" es lo que hace falta para repetirlo al confirmar. */
+export async function RosterPreview({ source, rows, moodle, tasks = 0 }: {
+  source: { csv: string } | { moodleId: string }; rows: PreviewRow[]; moodle?: string; tasks?: number;
+}) {
   const { t, plural } = await getTexts();
-  const adding = rows.filter(({ state }) => state !== 'error' && state !== 'waiting' && state !== 'enrolled').length;
+  const pending = rows.filter(changes).length;
   const errors = rows.filter(({ state }) => state === 'error').length;
   return (
     <div className="panel clase">
-      <textarea name="csv" hidden readOnly value={csv} />
+      {Object.entries(source).map(([name, value]) => <textarea key={name} name={name} hidden readOnly value={value} />)}
       <div className="barra">
         <p>
-          <b>{plural(adding, 'alumno por importar', 'alumnos por importar')}</b>{' '}
+          <b>{moodle ? plural(pending, 'cambio por aplicar', 'cambios por aplicar') : plural(pending, 'alumno por importar', 'alumnos por importar')}</b>{' '}
+          {moodle && <>{t('Desde «{name}»', { name: moodle })} </>}
           {errors > 0 && (
             <span className="alerta">{plural(errors, 'fila con errores, que no se importará', 'filas con errores, que no se importarán')}</span>
           )}
         </p>
         <div>
-          <button className="boton segundo" name="step" value="edit">{t('Cambiar la lista')}</button>
-          {adding > 0 && <button className="boton" name="step" value="confirm">{t('Importar')} {plural(adding, 'alumno', 'alumnos')}</button>}
+          <button className="boton segundo" name="step" value="edit">{moodle ? t('Cambiar de curso') : t('Cambiar la lista')}</button>
+          {pending > 0 && (
+            <button className="boton" name="step" value="confirm">
+              {moodle ? <>{t('Aplicar')} {plural(pending, 'cambio', 'cambios')}</> : <>{t('Importar')} {plural(pending, 'alumno', 'alumnos')}</>}
+            </button>
+          )}
         </div>
       </div>
       <Table head={[t('Nombre y apellidos'), t('Correo'), t('Resultado')]}>
-        {rows.map(({ name, email, problem, state, student, confirmed }, index) => (
+        {rows.map(({ name, email, problem, state, student, confirmed, from, to, locked }, index) => (
           <tr key={index}>
             <th scope="row">{name}</th>
             <td>{email}</td>
@@ -56,6 +63,13 @@ export async function RosterPreview({ csv, rows }: { csv: string; rows: PreviewR
               {problem || state === 'error'
                 ? <span className="alerta">{t(problem ?? '')}</span>
                 : <span className={state === 'waiting' || state === 'enrolled' ? 'nota' : undefined}>{t(RESULTS[state])}</span>}
+              {moodle && state !== 'error' && (
+                <span className={to > from ? 'aclaracion' : 'nota aclaracion'}>
+                  {locked ? t('Ya tiene certificado: su avance no cambia')
+                    : to > from ? t('Avance: de {from} a {to} de {total} tareas', { from, to, total: tasks })
+                      : t('Avance: {to} de {total} tareas', { to, total: tasks })}
+                </span>
+              )}
               {student?.displayName && student.displayName !== name && (
                 <span className="nota aclaracion">
                   {confirmed

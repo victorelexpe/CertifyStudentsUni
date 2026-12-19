@@ -21,7 +21,7 @@ export default async function Accessibility() {
         <h2>{t('Qué falta')}</h2>
         <ul>
           <li>{t('Todavía no la han probado personas que usan lectores de pantalla u otros productos de apoyo.')}</li>
-          <li>{t('No se ha evaluado la página donde se escribe la contraseña, que es de Keyrock.')}</li>
+          <li>{t('No se ha evaluado la página donde se escribe la contraseña, que pertenece a otro servicio.')}</li>
           <li>{t('Los PDF descargados antes de esta fecha no llevan etiquetas. Basta con descargarlos otra vez.')}</li>
         </ul>
         <h2>{t('Si encuentras una barrera')}</h2>

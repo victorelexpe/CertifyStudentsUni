@@ -1,10 +1,11 @@
 import { Activity, Certificate, Student } from '../models/index.ts';
 import type { Course, Student as StudentDoc } from '../types.ts';
-import { AppError } from '../errors.ts';
+import { AppError, isAppError } from '../errors.ts';
+import { personName } from '../validation.ts';
 
 /*
- * El nombre de los certificados lo confirma la universidad: llega en la lista de un profesor o lo revisa
- * al emitir. Hasta entonces el alumno puede escribirlo. Después solo puede pedir que se corrija.
+ * El nombre de los certificados lo confirma la universidad: llega con su cuenta, en la lista de un profesor
+ * o lo revisa al emitir. Hasta entonces el alumno puede escribirlo. Después solo puede pedir que se corrija.
  */
 export async function confirmedAmong(students: StudentDoc[]) {
   const ids = students.map(({ _id }) => _id);
@@ -20,6 +21,17 @@ export async function confirmFromList(student: StudentDoc, name: string) {
   if (await isConfirmed(student)) return false;
   await Student.updateOne({ _id: student._id }, { $set: { displayName: name, nameConfirmed: true }, $unset: { nameRequest: 1 } });
   return true;
+}
+
+/** Nombre que envía la universidad al entrar. Si el certificado no puede escribirlo, lo indicará el alumno. */
+export async function confirmFromUniversity(studentId: string, value: string) {
+  const student = value ? await Student.findById(studentId).lean() : null;
+  if (!student) return;
+  try {
+    await confirmFromList(student, personName(value));
+  } catch (error) {
+    if (!isAppError(error)) throw error;
+  }
 }
 
 /** Guarda el nombre o, si ya está confirmado, pide el cambio. Devuelve si queda pendiente de revisar. */

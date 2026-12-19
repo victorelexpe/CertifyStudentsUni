@@ -6,8 +6,21 @@ import { Activity, Approver, Course, Enrollment, Program, School, Staff, Student
 import type { Activity as ActivityDoc } from '../src/types.ts';
 import { createCertificateService } from '../src/services/certificates.ts';
 import { createLocalLedger } from '../src/services/localLedger.ts';
+import { fakeMoodle } from './fakeMoodle.ts';
 
 const record = (entries: Partial<ActivityDoc>[]) => Activity.create(entries, { ordered: true });
+
+/** Moodle de mentira, para probar «Traer de Moodle» con Carmen Ruiz. */
+const startMoodle = () => fakeMoodle([
+  { id: 1, fullname: 'Seguridad en sistemas y redes (grupo de mañana)', criteria: 5, users: [
+    { email: 'carmen.ruiz@example.com', firstname: 'Carmen', lastname: 'Ruiz', role: 'editingteacher' },
+    { email: 'ana.garcia@example.com', firstname: 'Ana', lastname: 'García López', role: 'student', done: 5 },
+    { email: 'luis.martin@example.com', firstname: 'Luis', lastname: 'Martín Peña', role: 'student', done: 5 },
+    { email: 'pablo.nieto@example.com', firstname: 'Pablo', lastname: 'Nieto Sáez', role: 'student', done: 3 },
+    { email: 'hugo.campos@example.com', firstname: 'Hugo', lastname: 'Campos Gil', role: 'student', done: 1 },
+    { email: 'nuria.prieto@example.com', firstname: 'Nuria', lastname: 'Prieto Lago', role: 'student', done: 5 },
+  ] },
+]);
 
 async function seed() {
   // Escuelas y grados reales; todas las personas son ficticias.
@@ -95,17 +108,20 @@ async function main() {
   await seed();
   await mongoose.disconnect();
 
+  const moodle = await startMoodle();
   const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start'], {
     stdio: 'inherit',
     // Next también lee .env, pero lo que se indica aquí manda: la demo no usa nada de la instalación real.
     env: {
       ...process.env, PORT: port, PUBLIC_URL: process.env.PUBLIC_URL || `http://localhost:${port}`,
       MONGODB_URI: uri, AUTH_MODE: 'demo', LEDGER_MODE: 'local', ISSUER_NAME: '', ISSUER_LEGAL_ID: '', CREDENTIAL_KEY_FILE: '',
+      MOODLE_URL: moodle.url, MOODLE_TOKEN: 'demo',
     },
   });
   console.log('Los datos de la demo se pierden al cerrarla (Ctrl+C).');
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.kill(signal));
   server.once('exit', async (code) => {
+    moodle.close();
     await mongo.stop();
     process.exit(code ?? 0);
   });

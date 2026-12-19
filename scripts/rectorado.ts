@@ -24,7 +24,7 @@ async function main([first, address]: string[]) {
   // Si ya ha entrado como profesor, se usa esa cuenta; si no, se une al entrar.
   const known = await Staff.findOne({ email: who, userId: { $ne: null as never } }).lean();
   await Approver.updateOne({ email: who }, { name, ...(known && { userId: known.userId }) }, { upsert: true });
-  console.log(`${name} (${who}) aprueba certificados de programa. Su cuenta de Keyrock necesita el rol Professor.`);
+  console.log(`${name} (${who}) aprueba certificados de programa. Con Keyrock, su cuenta necesita el rol Professor.`);
 }
 
 main(process.argv.slice(2))

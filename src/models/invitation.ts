@@ -7,6 +7,7 @@ const schema = new Schema({
   courseId: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
   email: { type: String, required: true, lowercase: true, index: true },
   name: { type: String, required: true },
+  completedTasks: Number, // lo que ya llevaba en Moodle
 }, { timestamps: true });
 schema.index({ courseId: 1, email: 1 }, { unique: true });
 

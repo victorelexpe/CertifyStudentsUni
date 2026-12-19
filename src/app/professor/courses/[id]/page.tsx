@@ -6,6 +6,7 @@ import { Hidden, IssuedCertificate, KeptCertificates } from '@/components/Certif
 import { NotebookBar } from '@/components/NotebookBar';
 import { Table } from '@/components/Table';
 import { Tasks } from '@/components/Tasks';
+import { container } from '@/container';
 import { getTexts } from '@/i18n/server';
 import { Certificate, Invitation } from '@/models';
 import { classOf } from '@/services/roster';
@@ -49,6 +50,7 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
           <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}<NewTab /></a></p>
         </div>
         <nav className="acciones" aria-label={t('Opciones del curso')}>
+          {container().moodle && <Link className="boton segundo" href={`${base}/moodle`}>{t('Traer de Moodle')}</Link>}
           <Link className="boton segundo" href={`${base}/import`}>{t('Importar alumnos')}</Link>
           <Link className="boton segundo" href={`${base}/activity`}>{t('Historial')}</Link>
           <Link className="boton segundo" href={`${base}/edit`}>{t('Editar curso')}</Link>

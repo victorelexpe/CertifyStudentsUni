@@ -26,13 +26,14 @@ export interface Learning {
 export interface Course {
   _id: Id; name: string; description: string; website?: string; tasks: number; learning?: Learning;
   schoolId?: Id; degreeIds: Id[]; professorId: string; professorName: string;
+  moodle?: { id: number; name: string; syncedAt: Date }; // curso de Moodle del que salen los alumnos y su avance
 }
 export interface Program {
   _id: Id; schoolId: Id; name: string; description: string; degreeId?: Id | null;
   required: Id[]; optional: Id[]; optionalCount: number;
 }
 export interface Enrollment { _id: Id; studentId: string; courseId: Id; completedTasks: number }
-export interface Invitation { _id: Id; courseId: Id; email: string; name: string }
+export interface Invitation { _id: Id; courseId: Id; email: string; name: string; completedTasks?: number }
 
 export interface Part { certificateId: string; courseName: string; hash: string }
 export type CertificateStatus = 'pending' | 'proposed' | 'issued' | 'rejected' | 'revoked';
@@ -48,7 +49,7 @@ export interface Certificate extends Diploma {
   revokedAt?: Date; revocationReason?: string; active: boolean;
 }
 
-export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked' | 'renamed'
+export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'synced' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked' | 'renamed'
   | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected';
 export interface Activity {
   _id: Id; courseId: Id; action: Action; professorName?: string; studentId?: string; certificateId?: string;

@@ -32,7 +32,7 @@ async function main([code, schoolName, managerName, managerEmail, ...degrees]: s
     { name: data.manager, manager: true, ...(known && { userId: known.userId }) },
     { upsert: true },
   );
-  console.log(`${data.code}: ${data.manager} (${data.email}) es responsable. Su cuenta de Keyrock necesita el rol Professor.`);
+  console.log(`${data.code}: ${data.manager} (${data.email}) es responsable. Con Keyrock, su cuenta necesita el rol Professor.`);
 }
 
 main(process.argv.slice(2))

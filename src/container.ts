@@ -5,6 +5,8 @@ import type { Ledger } from './types.ts';
 import { createCertificateService } from './services/certificates.ts';
 import { createCredentialService } from './services/credentials.ts';
 import { createKeyrock } from './services/keyrock.ts';
+import { createMoodle } from './services/moodle.ts';
+import { createSaml } from './services/saml.ts';
 
 /** Servicios de la aplicación, creados una sola vez al arrancar. */
 export function build(config: Config, ledger: Ledger) {
@@ -15,6 +17,8 @@ export function build(config: Config, ledger: Ledger) {
     credentials,
     certificates: createCertificateService({ ledger, credentials, issuerName: config.issuerName }),
     keyrock: createKeyrock(config.keyrock, `${config.publicUrl}/auth/callback`),
+    saml: config.authMode === 'saml' ? createSaml(config.saml, config.publicUrl) : null,
+    moodle: config.moodle.url ? createMoodle(config.moodle) : null,
   };
 }
 

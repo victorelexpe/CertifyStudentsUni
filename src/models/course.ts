@@ -13,4 +13,5 @@ export const Course = define<Doc>('Course', new Schema({
   degreeIds: [Schema.Types.ObjectId], // carreras de esa escuela
   professorId: { type: String, required: true, index: true },
   professorName: { type: String, required: true },
+  moodle: { type: new Schema({ id: Number, name: String, syncedAt: Date }, { _id: false, id: false }) },
 }, { timestamps: true }));

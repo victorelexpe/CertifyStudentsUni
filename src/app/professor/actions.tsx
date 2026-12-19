@@ -6,9 +6,11 @@ import { container } from '@/container';
 import { AppError } from '@/errors';
 import { Certificate, Course, Enrollment, Invitation, Student } from '@/models';
 import { resolveRequest } from '@/services/names';
-import { classOf, importRoster, previewRoster } from '@/services/roster';
+import { tasksDone } from '@/services/moodle';
+import { checkRows, classOf, importRoster, previewRoster, readRoster } from '@/services/roster';
 import type { School } from '@/types';
 import { learning, taskCount, text, website } from '@/validation';
+import { MoodleSource } from './MoodleSource';
 import { RosterPreview, RosterSource } from './RosterForm';
 
 const courseDetails = (form: FormData) => ({
@@ -152,9 +154,35 @@ export async function importStudents(_: ActionState, form: FormData) {
     const { course, staffName } = await courseOf(form);
     const csv = field(form, 'csv');
     if (form.get('step') === 'edit') return { view: <RosterSource csv={csv} /> };
-    if (form.get('step') !== 'confirm') return { view: <RosterPreview csv={csv} rows={await previewRoster(course, csv)} /> };
-    const result = await importRoster(course, csv, staffName);
+    const roster = readRoster(csv);
+    if (form.get('step') !== 'confirm') {
+      return { view: <RosterPreview source={{ csv }} rows={await previewRoster(course, roster)} /> };
+    }
+    const result = await importRoster(course, roster, staffName);
     await flash('Matriculados: {enrolled}. Pendientes de entrar por primera vez: {invited}. Nombres confirmados: {confirmed}.', result);
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+/** Trae de Moodle los alumnos y su avance. Como con las listas, nada cambia hasta confirmarlo. */
+export async function syncMoodle(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const [{ course, staffName }, { user }] = [await courseOf(form), await requireProfessor()];
+    const { moodle } = container();
+    if (!moodle) throw new AppError(404, 'Moodle no está conectado.');
+    const chosen = Number(field(form, 'moodleId'));
+    if (form.get('step') === 'edit') return { view: <MoodleSource email={user.email} chosen={chosen} /> };
+    if (!Number.isSafeInteger(chosen) || chosen < 1) throw new AppError(400, 'Elige un curso de Moodle.');
+    const { course: source, students } = await moodle.classFor(chosen, user.email);
+    if (!students.length) throw new AppError(409, 'Ese curso no tiene alumnos en Moodle.');
+    const rows = checkRows(students.map(({ email, name, ...progress }) => ({ email, name, completed: tasksDone(progress, course.tasks) })));
+    if (form.get('step') !== 'confirm') {
+      return { view: <RosterPreview source={{ moodleId: String(chosen) }} rows={await previewRoster(course, rows)} moodle={source.name} tasks={course.tasks} /> };
+    }
+    const result = await importRoster(course, rows, staffName);
+    await Course.updateOne({ _id: course._id }, { $set: { moodle: { ...source, syncedAt: new Date() } } });
+    await record(course._id, staffName, [{ action: 'synced' }]);
+    await flash('Traído de Moodle. Matriculados: {enrolled}. Pendientes de entrar por primera vez: {invited}. Avances actualizados: {advanced}.', result);
     return `/professor/courses/${course._id}`;
   });
 }

@@ -20,6 +20,10 @@
     "escuela": "node --env-file=.env scripts/escuela.ts",
     "rectorado": "node --env-file=.env scripts/rectorado.ts",
     "keyrock:setup": "node --env-file=.env scripts/setup-keyrock.ts",
+    "upm:up": "bash scripts/upm-up.sh",
+    "upm:stop": "docker stop upm-keycloak upm-moodle upm-moodle-db",
+    "upm:escuela": "node --env-file=.env --env-file=.upm/env scripts/escuela.ts",
+    "upm:start": "node --env-file=.env --env-file=.upm/env node_modules/next/dist/bin/next start",
     "fabric:up": "bash scripts/fabric-up.sh",
     "fabric:down": "bash scripts/fabric-down.sh",
     "fabric:stop": "bash scripts/fabric-stop.sh"
@@ -27,6 +31,8 @@
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@hyperledger/fabric-gateway": "^1.13.0",
+    "@node-saml/node-saml": "^5.2.0",
+    "@xmldom/xmldom": "^0.8.15",
     "mongoose": "^9.13.6",
     "next": "^16.5.3",
     "pdfkit": "^0.21.0",
@@ -48,7 +54,8 @@
     "jsdom": "^31.3.0",
     "mongodb-memory-server": "^12.1.0",
     "supertest": "^7.3.2",
-    "typescript": "~6.0"
+    "typescript": "~6.0",
+    "xml-crypto": "^6.4.0"
   },
   "type": "module"
 }

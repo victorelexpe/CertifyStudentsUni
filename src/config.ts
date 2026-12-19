@@ -17,12 +17,17 @@ function oneOf<T extends string>(name: string, value: string, options: T[]): T {
 
 /** Valida el entorno al arrancar: es mejor no iniciar que iniciar mal configurado. */
 export function loadConfig(env: Env = process.env) {
-  const authMode = oneOf('AUTH_MODE', env.AUTH_MODE || 'keyrock', ['keyrock', 'demo']);
+  const authMode = oneOf('AUTH_MODE', env.AUTH_MODE || 'keyrock', ['keyrock', 'saml', 'demo']);
   const ledgerMode = oneOf('LEDGER_MODE', env.LEDGER_MODE || 'fabric', ['fabric', 'local']);
 
   required(env, ['MONGODB_URI']);
   if (authMode === 'keyrock') {
     required(env, ['KEYROCK_URL', 'KEYROCK_CLIENT_ID', 'KEYROCK_CLIENT_SECRET']);
+  }
+  if (authMode === 'saml') required(env, ['SAML_IDP_METADATA_FILE']);
+  // Van por parejas: con una sola, algo se quedó a medias.
+  for (const pair of [['SAML_KEY_FILE', 'SAML_CERT_FILE'], ['MOODLE_URL', 'MOODLE_TOKEN']]) {
+    if (pair.some((name) => env[name])) required(env, pair);
   }
   if (ledgerMode === 'fabric') required(env, ['FABRIC_CRYPTO_PATH', 'FABRIC_RECTORATE_CRYPTO_PATH']);
 
@@ -44,6 +49,14 @@ export function loadConfig(env: Env = process.env) {
       clientId: env.KEYROCK_CLIENT_ID || '',
       clientSecret: env.KEYROCK_CLIENT_SECRET || '',
     },
+    // Acceso con la cuenta de la universidad.
+    saml: {
+      metadataFile: env.SAML_IDP_METADATA_FILE || '',
+      entityId: env.SAML_ENTITY_ID || `${publicUrl}/auth/saml/metadata`,
+      keyFile: env.SAML_KEY_FILE || '',
+      certFile: env.SAML_CERT_FILE || '',
+    },
+    moodle: { url: (env.MOODLE_URL || '').replace(/\/+$/, ''), token: env.MOODLE_TOKEN || '' }, // opcional
     fabric: {
       cryptoPath: env.FABRIC_CRYPTO_PATH || '',
       mspId: env.FABRIC_MSP_ID || 'Org1MSP',

@@ -33,7 +33,8 @@ La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y p
 flowchart LR
   U[Alumnado y profesorado] --> A[Aplicación<br>Next.js y TypeScript]
   V[Cualquier persona<br>con el QR] --> A
-  A -->|inicio de sesión OAuth2| K[FIWARE Keyrock]
+  A -->|inicio de sesión SAML u OAuth2| K[Universidad<br>o FIWARE Keyrock]
+  A -.->|lee alumnos y avance| L[Moodle]
   A -->|cursos y certificados| M[(MongoDB)]
   A -->|huella y estado| F[Hyperledger Fabric]
 ```
@@ -85,9 +86,39 @@ npm run rectorado -- --quitar correo@example.com
 
 Es un reconocimiento propio, no un certificado académico oficial: no lleva notas ni créditos.
 
+### Entrar con la cuenta de la universidad
+
+Con `AUTH_MODE=saml`, la aplicación usa el inicio de sesión de la propia universidad mediante SAML 2.0, el estándar de las federaciones académicas. La contraseña solo la ve la universidad, que decide si pide un segundo factor.
+
+- **Qué recibe:** `eduPersonPrincipalName`, `mail`, `eduPersonAffiliation` y, si se envían, `givenName` y `sn` (o `displayName`). El identificador se guarda como huella.
+- **Rol:** quien es `student` entra como alumno; quien es `faculty`, `staff` o `employee`, como profesor. Quien es ambas cosas entra como profesor solo si una escuela o el rectorado lo dio de alta.
+- **Nombre:** el que envía la universidad queda confirmado para los certificados.
+- **Seguridad:** solo se aceptan respuestas firmadas, dirigidas a esta aplicación, vigentes, de un solo uso y recogidas por el navegador que empezó a entrar.
+
+Para conectarla, el servicio informático entrega los metadatos de su servidor (`SAML_IDP_METADATA_FILE`) y da de alta los de la aplicación, que se publican en `/auth/saml/metadata`. Si exige peticiones firmadas o envía los datos cifrados, hace falta una clave propia:
+
+```bash
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=upmCertificados" -keyout .keys/saml.key -out .keys/saml.crt
+```
+
+Para cifrar la clave solo se admite `rsa-oaep-mgf1p`, que los metadatos anuncian. Keycloak usa otro algoritmo si no se le indica.
+
+Cada modo de acceso identifica a las personas a su manera: al pasar de Keyrock a SAML, las cuentas empiezan de cero.
+
+### Traer alumnos y avance de Moodle
+
+Si se configuran `MOODLE_URL` y `MOODLE_TOKEN`, el profesor elige uno de sus cursos de Moodle y ve qué cambiaría antes de aplicarlo: matrículas, nombres y avance.
+
+- **Solo lee.** En Moodle no se cambia nada.
+- **Cada profesor ve solo lo suyo.** Antes de mostrar un curso se comprueba que su correo es el de un profesor de ese curso en Moodle.
+- **Terminar en Moodle es terminar aquí.** El avance parcial se calcula en proporción. Nunca baja el que ya había ni cambia el de quien ya tiene certificado. Moodle puede tardar unos minutos en dar un curso por terminado.
+- **El profesor sigue revisando y emitiendo.** Traer datos no emite ningún certificado.
+
+El curso de Moodle debe tener activada la finalización del curso. Quien administre Moodle crea un servicio web con `core_user_get_users_by_field`, `core_enrol_get_users_courses`, `core_enrol_get_enrolled_users` y `core_completion_get_course_completion_status`, y una cuenta con los permisos de lectura que enumera [`scripts/upm-moodle.php`](scripts/upm-moodle.php).
+
 ### El nombre del alumno
 
-Lo confirma la universidad, no el alumno: llega en la lista que importa un profesor o queda confirmado cuando el profesor lo revisa y emite. Hasta entonces el alumno puede escribirlo. Después solo puede pedir una corrección, que acepta o rechaza cualquier profesor de sus cursos. Los certificados ya emitidos conservan el nombre que tenían.
+Lo confirma la universidad, no el alumno: llega con su cuenta, en la lista que importa un profesor o queda confirmado cuando el profesor lo revisa y emite. Hasta entonces el alumno puede escribirlo. Después solo puede pedir una corrección, que acepta o rechaza cualquier profesor de sus cursos. Los certificados ya emitidos conservan el nombre que tenían.
 
 ### Datos académicos
 
@@ -168,6 +199,18 @@ Si cambia la versión de `chaincode/package.json`, `npm run fabric:up` actualiza
 
 `npm run fabric:down` elimina la red y **borra sus registros**, así que los certificados anteriores dejarán de ser verificables.
 
+### Probar con un servidor de identidad y un Moodle
+
+`npm run upm:up` levanta en Docker un Keycloak y un Moodle de prueba con cuentas ficticias, y guarda la configuración en `.upm/env`. Usa Fabric y MongoDB como la instalación completa, pero con otra base de datos.
+
+```bash
+npm run upm:up               # la primera vez tarda unos minutos
+npm run upm:escuela -- ETSIINF "E.T.S. de Ingenieros Informáticos" "Carmen Ruiz" profesora@example.com
+npm run upm:start            # http://localhost:3003
+```
+
+Las cuentas son `profesora`, `ana` y `luis`, con la contraseña `UPM_TEST_PASSWORD` de `.upm/env`. Para pararlo, `npm run upm:stop`.
+
 ## Tests
 
 ```bash
@@ -186,14 +229,17 @@ npm run typecheck
 | `src/app` | Páginas públicas, de alumnado, de profesorado, de escuela, de rectorado y acceso, con sus acciones |
 | `src/components` | Piezas comunes de la interfaz |
 | `src/access.ts` | Permisos: los comprueba cada página y cada acción |
-| `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, Keyrock y registro (Fabric o local) |
+| `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, acceso (SAML y Keyrock), Moodle y registro (Fabric o local) |
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |
-| `scripts` | Demo, alta de escuelas y del rectorado, configuración de Keyrock y red de Fabric |
+| `scripts` | Demo, alta de escuelas y del rectorado, configuración de Keyrock, red de Fabric y servidores de prueba |
 
 ## Límites conocidos
 
+- El acceso SAML y la conexión con Moodle se han probado con servidores propios, no con los de la UPM. Falta confirmar qué atributos envía y qué permisos concede.
+- «Salir» cierra la sesión de la aplicación, no la de la universidad. En un ordenador compartido hay que cerrar también el navegador.
+- Los alumnos de Moodle se traen cuando el profesor lo pide; no hay sincronización automática. Se relacionan por el correo, que debe ser el mismo en ambos sitios.
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
 - Aquí un mismo servidor guarda las claves de la escuela y del rectorado. La doble firma protege de errores y abusos de las personas, pero no de quien controle ese servidor: para eso, el rectorado tendría que firmar desde uno propio.
 - La fecha de emisión de un certificado de programa es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.

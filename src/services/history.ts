@@ -7,6 +7,7 @@ const ACTIONS: Record<Action, string> = {
   edited: 'Curso editado',
   assigned: 'Cambio de profesor',
   imported: 'Lista importada',
+  synced: 'Alumnos y avance traídos de Moodle',
   enrolled: 'Matrícula',
   left: 'Baja',
   progress: 'Progreso',
@@ -19,7 +20,7 @@ const ACTIONS: Record<Action, string> = {
   approved: 'Aprobado por el rectorado',
   rejected: 'Rechazado por el rectorado',
 };
-const NO_STUDENT: Action[] = ['created', 'edited', 'assigned', 'imported', 'programCreated', 'programEdited'];
+const NO_STUDENT: Action[] = ['created', 'edited', 'assigned', 'imported', 'synced', 'programCreated', 'programEdited'];
 
 /** Página pedida, dentro de límites razonables. */
 export const pageOf = (value: unknown) => Math.max(1, Math.min(10_000, Number.parseInt(String(value), 10) || 1));

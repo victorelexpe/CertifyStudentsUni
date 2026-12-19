@@ -12,7 +12,7 @@ const schema = new Schema({
     type: String,
     required: true,
     enum: [
-      'created', 'edited', 'assigned', 'imported', 'enrolled', 'left', 'progress', 'issued', 'revoked', 'renamed',
+      'created', 'edited', 'assigned', 'imported', 'synced', 'enrolled', 'left', 'progress', 'issued', 'revoked', 'renamed',
       'programCreated', 'programEdited', 'proposed', 'approved', 'rejected',
     ],
   },
