@@ -24,7 +24,7 @@ test('las páginas no tienen fallos de accesibilidad detectables', async () => {
   const [manager, approver] = await Promise.all([login('demo-responsable'), login('demo-rectorado')]);
   const school = `/school/${(await School.findOne().lean())!._id}`;
   const pages: [typeof student | null, string][] = [
-    [null, '/'], [null, '/verify'], [null, `/verify/${_id}`], [null, '/accessibility'],
+    [null, '/'], [null, '/verify'], [null, `/verify/${_id}`], [null, '/accessibility'], [null, '/guide'],
     [null, share.match(/\/share\/[\w-]{20,}/)![0]],
     [student, '/student'], [student, '/student/certificates'], [student, '/student/certificates/share'],
     [professor, '/professor'], [professor, '/professor/courses/new'], [professor, base],

@@ -341,6 +341,41 @@ th .estado { display: inline-block; margin-top: 6px; }
 .declaracion li { margin-top: 6px; }
 .declaracion p { margin-top: 8px; }
 
+/* Guía */
+.papeles > div { grid-template-columns: repeat(4, 1fr); }
+.papeles > div > div { display: flex; flex-direction: column; }
+.papeles a { margin-top: auto; padding: 14px 0 4px; font-weight: 600; }
+.guia { display: grid; grid-template-columns: 230px 1fr; gap: 40px; align-items: start; margin-top: 28px; }
+.guia nav { position: sticky; top: 24px; }
+.guia nav ul { padding: 0; list-style: none; }
+.guia nav a { display: flex; align-items: center; min-height: 42px; padding: 4px 14px; border-left: 4px solid var(--linea); color: var(--tinta); font-weight: 600; text-decoration: none; }
+.guia nav a:hover { border-color: var(--azul); color: var(--azul); }
+.guia section { padding: 32px 36px; scroll-margin-top: 20px; }
+.guia section + section { margin-top: 24px; }
+.guia section > h2 { font-size: 26px; }
+.guia article { max-width: 44em; margin-top: 30px; }
+.guia article > :is(p, ol, ul, dl) { margin-top: 8px; }
+.guia article :is(ol, ul) { padding-left: 24px; }
+.guia article li { margin-top: 6px; padding-left: 4px; }
+.guia article ol li::marker { color: var(--azul); font-weight: 700; }
+.guia article ul { color: var(--gris); }
+.guia article ul b { color: var(--tinta); }
+.guia dl > div { display: grid; grid-template-columns: 13em 1fr; gap: 4px 20px; padding: 10px 0; border-bottom: 1px solid var(--fondo); }
+.guia dt { font-weight: 650; }
+
+@media (max-width: 900px) {
+	.guia { grid-template-columns: 1fr; gap: 20px; }
+	.guia nav { position: static; }
+	.guia section { padding: 24px 20px; }
+	.guia dl > div { grid-template-columns: 1fr; }
+	.como.papeles > div { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) { .como.papeles > div { grid-template-columns: 1fr; } }
+@media print {
+	.cabecera, .aviso-demo, .pie, .guia nav { display: none; }
+	.guia { display: block; }
+	.guia article { break-inside: avoid; }
+}
 @media (max-width: 900px) {
 	.apertura, .acceso, .comprobado { grid-template-columns: 1fr; }
 	.acceso form { grid-template-columns: 1fr 1fr; }
@@ -351,9 +386,9 @@ th .estado { display: inline-block; margin-top: 6px; }
 	.cabecera { flex-wrap: wrap; gap: 0 16px; }
 	.idioma { margin-left: auto; }
 	.marca img { width: 128px; }
-	.cabecera nav { flex-wrap: wrap; order: 3; flex-basis: 100%; margin: 0 -14px; }
+	.cabecera nav { flex-wrap: wrap; order: 3; flex-basis: 100%; margin: 0 -10px; }
 	.portada .cabecera nav { justify-content: flex-start; }
-	.cabecera nav a { min-height: 46px; padding-inline: 14px; }
+	.cabecera nav a { min-height: 46px; padding-inline: 10px; }
 	.pestanas a { padding-inline: 12px; }
 	.sesion span { display: none; }
 	.resultado { gap: 16px; align-items: start; }

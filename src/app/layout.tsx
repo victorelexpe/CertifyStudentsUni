@@ -21,10 +21,10 @@ export async function generateMetadata() {
 
 async function linksFor(user: User | null) {
   const { t } = await getTexts();
-  const verify = { href: '/verify', label: t('Comprobar') };
-  if (!user) return [verify];
+  const common = [{ href: '/verify', label: t('Comprobar') }, { href: '/guide', label: t('Guía') }];
+  if (!user) return common;
   if (user.role === 'student') {
-    return [{ href: '/student', label: t('Cursos') }, { href: '/student/certificates', label: t('Certificados') }, verify];
+    return [{ href: '/student', label: t('Cursos') }, { href: '/student/certificates', label: t('Certificados') }, ...common];
   }
   const [memberships, approver] = await Promise.all([membershipsOf(user.id), Approver.exists({ userId: user.id })]);
   const manager = memberships.some((membership) => membership.manager);
@@ -32,7 +32,7 @@ async function linksFor(user: User | null) {
     ...(manager ? [{ href: '/school', label: t('Escuela') }] : []),
     ...(approver ? [{ href: '/rectorate', label: t('Rectorado') }] : []),
     ...(memberships.length || !approver ? [{ href: '/professor', label: manager ? t('Mis cursos') : t('Cursos') }] : []),
-    verify,
+    ...common,
   ];
 }
 

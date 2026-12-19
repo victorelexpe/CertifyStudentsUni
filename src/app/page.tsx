@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
 import { sheetOf } from '@/components/Diploma';
@@ -20,6 +21,7 @@ const EXAMPLE = {
   courseDescription: 'Redes permisionadas y contratos inteligentes.',
   professorName: 'Carmen Ruiz',
   learning: { hours: 75, ects: 3, level: 6, mode: 'blended' as const, outcomes: [] },
+  learningApprovedAt: new Date('2026-02-02T10:00:00Z'),
   issuedAt: new Date('2026-06-15T10:00:00Z'),
 };
 const EXAMPLE_HASH = createHash('sha256').update(EXAMPLE.studentName).digest('hex');
@@ -61,6 +63,32 @@ export default async function Home() {
           </ActionForm>
         </section>
       )}
+
+      <section className="como papeles">
+        <h2>{t('Qué puede hacer cada persona')}</h2>
+        <div>
+          <div>
+            <h3>{t('Alumnado')}</h3>
+            <p>{t('Sigue tu avance, descarga tus certificados y compártelos con una empresa en un enlace que puedes anular.')}</p>
+            <Link href="/guide#students">{t('Guía para el alumnado')}</Link>
+          </div>
+          <div>
+            <h3>{t('Profesorado')}</h3>
+            <p>{t('Importa la clase, anota el avance y revisa cada certificado antes de emitirlo.')}</p>
+            <Link href="/guide#teachers">{t('Guía para el profesorado')}</Link>
+          </div>
+          <div>
+            <h3>{t('Escuela')}</h3>
+            <p>{t('Aprueba las horas, los créditos y los resultados de cada curso, y reúne varios en un programa.')}</p>
+            <Link href="/guide#schools">{t('Guía para la escuela')}</Link>
+          </div>
+          <div>
+            <h3>{t('Rectorado')}</h3>
+            <p>{t('Da la segunda firma a los certificados de programa. Sin ella no son válidos.')}</p>
+            <Link href="/guide#rectorate">{t('Guía para el rectorado')}</Link>
+          </div>
+        </div>
+      </section>
 
       <section className="como">
         <h2>{t('Cómo se protege cada certificado')}</h2>

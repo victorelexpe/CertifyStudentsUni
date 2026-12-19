@@ -81,6 +81,21 @@ export const en: Record<string, string> = {
   'Escanea el código para comprobarlo. El sol se dibuja con la huella de este certificado: debe ser igual al de la página.': 'Scan the code to verify it. The sun is drawn from this certificate’s fingerprint: it must match the one on the page.',
   'Documento de demostración, sin validez académica': 'Demo document, with no academic validity',
 
+  // Guía
+  'Guía': 'Guide',
+  'Guía de uso': 'User guide',
+  'Qué puede hacer cada persona y cómo, paso a paso.': 'What each person can do and how, step by step.',
+  'Contenido de la guía': 'Guide contents',
+  'Qué puede hacer cada persona': 'What each person can do',
+  'Sigue tu avance, descarga tus certificados y compártelos con una empresa en un enlace que puedes anular.': 'Follow your progress, download your certificates and share them with a company through a link you can cancel.',
+  'Importa la clase, anota el avance y revisa cada certificado antes de emitirlo.': 'Import the class, record progress and review each certificate before issuing it.',
+  'Aprueba las horas, los créditos y los resultados de cada curso, y reúne varios en un programa.': 'Approve the hours, credits and outcomes of each course, and group several into a programme.',
+  'Da la segunda firma a los certificados de programa. Sin ella no son válidos.': 'Give programme certificates their second signature. Without it they are not valid.',
+  'Guía para el alumnado': 'Guide for students',
+  'Guía para el profesorado': 'Guide for teachers',
+  'Guía para la escuela': 'Guide for schools',
+  'Guía para el rectorado': 'Guide for the Rector’s Office',
+
   // Alumnado
   'Mis cursos': 'My courses',
   'Mis certificados': 'My certificates',

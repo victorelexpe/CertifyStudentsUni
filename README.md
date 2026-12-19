@@ -6,6 +6,8 @@ Nació en 2021, durante las primeras prácticas de Victor Elexpe, y se renovó p
 
 ![Portada](docs/portada.png)
 
+**¿Vas a usarla?** La [guía de uso](#guía-de-uso) explica paso a paso qué hace cada persona. Este documento es para quien quiera probarla, instalarla o entender cómo está hecha.
+
 ## Probarlo
 
 Solo hace falta [Node.js](https://nodejs.org) 22.22.2 o posterior. La primera vez necesita conexión para descargar MongoDB.
@@ -17,7 +19,7 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Como **ana.garcia**, crea un enlace en «Certificados» → «Compartir certificados» y ábrelo como lo vería una empresa. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados; en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Como **ana.garcia**, crea un enlace en «Certificados» → «Compartir certificados» y ábrelo como lo vería una empresa. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados. En «Visualización de datos» tiene por aprobar un cambio en los datos académicos, y en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
@@ -26,6 +28,14 @@ La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y p
 | ![Escuela](docs/escuela.png) | ![Curso](docs/profesor.png) |
 | **Comprobación pública** | **Certificado en PDF** |
 | ![Comprobación](docs/verificacion.png) | ![Certificado](docs/certificado.png) |
+
+## Guía de uso
+
+El manual está en la propia web, en `/guide`, en español e inglés y sin necesidad de cuenta. Se abre desde «Guía», en la cabecera, y tiene un apartado para quien comprueba un certificado, otro para el alumnado, el profesorado, la escuela y el rectorado, y preguntas frecuentes.
+
+![Guía de uso](docs/guia.png)
+
+Los textos están en [`src/guide.ts`](src/guide.ts). Los nombres de los botones se toman de la interfaz, y un test avisa si alguno deja de existir.
 
 ## Cómo funciona
 
@@ -41,14 +51,15 @@ flowchart LR
 
 1. El responsable de cada escuela da de alta a su profesorado y sus carreras.
 2. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
-3. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
-4. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada. También puede reunir los certificados que elija en un enlace.
-5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no aprobado, no fiable, en revisión o no encontrado.
+3. Si el curso lleva datos académicos (horas, créditos, nivel…), el responsable los aprueba antes de que salgan en los certificados.
+4. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
+5. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada. También puede reunir los certificados que elija en un enlace.
+6. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no aprobado, no fiable, en revisión o no encontrado.
 
 ### Escuelas y carreras
 
 - **Cada curso pertenece a una escuela**, que aparece en el certificado, en su huella y en las credenciales digitales. El emisor sigue siendo la universidad.
-- **El responsable** ve todos los cursos, certificados e historial de su escuela, añade o quita profesorado y puede pasar un curso a otro profesor. No cambia el progreso ni emite ni revoca en cursos de otros.
+- **El responsable** ve todos los cursos, certificados e historial de su escuela, añade o quita profesorado, aprueba los datos académicos y puede pasar un curso a otro profesor. No cambia el progreso ni emite ni revoca en cursos de otros.
 - **El profesorado** solo ve sus cursos, y puede estar en varias escuelas. Si se le quita de una, pierde el acceso al momento; los certificados que emitió siguen siendo válidos.
 - **Las carreras** ordenan el catálogo: cada alumno ve primero los cursos de la suya, pero puede matricularse en cualquiera. Un curso puede ser de varias carreras de su escuela.
 
@@ -84,7 +95,7 @@ npm run rectorado -- "Nombre Apellidos" correo@example.com
 npm run rectorado -- --quitar correo@example.com
 ```
 
-Es un reconocimiento propio, no un certificado académico oficial: no lleva notas ni créditos.
+Es un reconocimiento propio, no un certificado académico oficial: no lleva notas, y los créditos que muestra describen la carga de trabajo, no son de un título.
 
 ### Entrar con la cuenta de la universidad
 
@@ -239,6 +250,7 @@ npm run typecheck
 | `src/components` | Piezas comunes de la interfaz |
 | `src/access.ts` | Permisos: los comprueba cada página y cada acción |
 | `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, acceso (SAML y Keyrock), Moodle y registro (Fabric o local) |
+| `src/guide.ts` | Textos de la guía de uso |
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |

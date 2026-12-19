@@ -8,6 +8,7 @@ import { Activity, Enrollment, Invitation, Student } from '../src/models/index.t
 import { readRoster } from '../src/services/roster.ts';
 import { translate } from '../src/i18n/index.ts';
 import { en } from '../src/i18n/en.ts';
+import { guide, splitLabels, type Text } from '../src/guide.ts';
 import { accepted, asText, courseWithStudent, denied, login, Person, refused, root, visit } from './helpers.ts';
 
 /** Comprueba la firma como lo haría un tercero: con la clave pública que indica la credencial. */
@@ -172,7 +173,7 @@ test('certificado y avisos en inglés', async () => {
 
 test('todo lo que se muestra está traducido al inglés', () => {
   const source = fs.readdirSync(path.join(root, 'src'), { recursive: true, encoding: 'utf8' })
-    .filter((file) => /\.tsx?$/.test(file) && !file.endsWith('en.ts'))
+    .filter((file) => /\.tsx?$/.test(file) && !file.endsWith('en.ts') && file !== 'guide.ts')
     .map((file) => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');
   const used = new Set<string>();
   for (const pattern of [
@@ -193,4 +194,25 @@ test('todo lo que se muestra está traducido al inglés', () => {
   for (const [es, english] of Object.entries(en)) assert.deepEqual(marks(english), marks(es), es);
   assert.deepEqual(Object.keys(en).filter((key) => !source.includes(key)), []); // sin traducciones huérfanas
   assert.equal(translate('en', '{label}: campo obligatorio.', { label: 'Nombre' }), 'Name: required field.');
+});
+
+test('la guía nombra los botones como la interfaz y se lee en los dos idiomas', async () => {
+  const texts = guide.flatMap(({ title, intro, topics }) => [title, intro, ...topics.flatMap((topic) => [
+    topic.title, topic.intro, ...topic.steps ?? [], ...topic.notes ?? [], ...(topic.meanings ?? []).map(({ text }) => text),
+  ])]).filter((text): text is Text => Boolean(text));
+  const labelsIn = (text: string) => splitLabels(text).filter((_, index) => index % 2);
+  // El test anterior asegura que cada clave de "en" se usa en alguna pantalla.
+  const labels = [...texts.flatMap(({ es }) => labelsIn(es)), ...guide.flatMap(({ topics }) => topics.flatMap(({ meanings }) => (meanings ?? []).map(({ label }) => label)))];
+  assert.ok(labels.length > 50, String(labels.length));
+  assert.deepEqual(labels.filter((label) => !Object.hasOwn(en, label)), []);
+  for (const { es, en: english } of texts) assert.deepEqual(labelsIn(english).sort(), labelsIn(es).sort(), es);
+
+  const [spanish, translated] = await Promise.all(['es', 'en'].map(async (lang) => (await visit('/guide').set('Accept-Language', lang).expect(200)).text));
+  assert.match(spanish, /<b>Revisar y emitir<\/b>/);
+  assert.match(translated, /<b>Review and issue<\/b>/);
+  for (const html of [spanish, translated]) assert.doesNotMatch(/<main[\s\S]*<\/main>/.exec(html)![0], /\[\[|>undefined</);
+  const home = (await visit('/').expect(200)).text;
+  const anchors = [...home.matchAll(/href="\/guide#(\w+)"/g)].map(([, id]) => id);
+  assert.equal(anchors.length, 4);
+  for (const id of anchors) assert.ok(spanish.includes(`id="${id}"`), id);
 });
