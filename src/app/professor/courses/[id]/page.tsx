@@ -109,7 +109,7 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
                   </td>
                   <td>
                     {issued ? (
-                      <IssuedCertificate certificate={issued} revoke={revokeCertificate} hidden={{ courseId: String(course._id) }} />
+                      <IssuedCertificate certificate={issued} correct={`${base}/correct`} revoke={revokeCertificate} hidden={{ courseId: String(course._id) }} />
                     ) : proposed ? <span className="estado">{t('Pendiente del rectorado')}</span> : finished && canIssue ? (
                       <>
                       {rejected && <p className="alerta">{t('Rechazado por el rectorado. Motivo: {reason}', { reason: rejected.revocationReason ?? '' })}</p>}

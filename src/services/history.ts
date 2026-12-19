@@ -13,6 +13,7 @@ const ACTIONS: Record<Action, string> = {
   progress: 'Progreso',
   issued: 'Certificado emitido',
   revoked: 'Certificado revocado',
+  corrected: 'Certificado sustituido',
   renamed: 'Nombre corregido',
   programCreated: 'Programa creado',
   programEdited: 'Programa editado',

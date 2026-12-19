@@ -20,7 +20,7 @@ export async function History({ courses, page, school }: { courses: (Course | Pr
                 {t(label)}
                 {action === 'progress' && <span>{t('De {from} a {to} tareas', { from, to })}</span>}
                 {action === 'imported' && <span>{plural(to, 'alumno pendiente de entrar', 'alumnos pendientes de entrar')}</span>}
-                {certificate && ['revoked', 'rejected'].includes(action)
+                {certificate && ['revoked', 'rejected', 'corrected'].includes(action)
                   && <span>{t('Motivo: {reason}', { reason: certificate.revocationReason ?? '' })}</span>}
                 {certificate && <span><Link href={`/verify/${certificate._id}`}>{t('Página pública')}</Link></span>}
               </th>

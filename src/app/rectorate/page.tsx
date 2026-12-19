@@ -3,6 +3,7 @@ import { requireApprover } from '@/access';
 import { Table } from '@/components/Table';
 import { getTexts, titled } from '@/i18n/server';
 import { Certificate } from '@/models';
+import { groupsOf } from './proposal';
 
 export const generateMetadata = () => titled('Rectorado');
 
@@ -13,6 +14,7 @@ export default async function Rectorate() {
     Certificate.find({ status: 'proposed' }).sort('issuedAt').lean(),
     Certificate.find({ decidedAt: { $exists: true } }).sort('-decidedAt').limit(20).lean(),
   ]);
+  const groups = groupsOf(proposed);
   return (
     <div className="pagina">
       <h1>{t('Rectorado')}</h1>
@@ -20,12 +22,12 @@ export default async function Rectorate() {
       {proposed.length > 0 ? (
         <div className="panel clase">
           <Table head={[t('Alumno'), t('Certificado'), t('Propuesto por'), t('Decisión')]}>
-            {proposed.map(({ _id, studentName, courseName, parts, professorName, school, issuedAt }) => (
+            {groups.map(([{ _id, courseId, studentName, courseName, parts, professorName, school, issuedAt }, ...others]) => (
               <tr key={_id}>
-                <th scope="row">{studentName}</th>
+                <th scope="row">{others.length ? plural(others.length + 1, 'alumno', 'alumnos') : studentName}</th>
                 <td>{courseName}<br /><span className="nota">{parts.length ? t('Programa de {courses}', { courses: plural(parts.length, 'curso', 'cursos') }) : t('Microcredencial')}</span></td>
                 <td>{professorName}<br /><span className="nota">{school}, {date(issuedAt)}</span></td>
-                <td><Link className="boton" href={`/rectorate/${_id}`}>{t('Revisar')}<span className="oculto">: {studentName}, {courseName}</span></Link></td>
+                <td><Link className="boton" href={others.length ? `/rectorate/courses/${courseId}` : `/rectorate/${_id}`}>{others.length ? t('Revisar juntos') : t('Revisar')}<span className="oculto">: {!others.length && `${studentName}, `}{courseName}</span></Link></td>
               </tr>
             ))}
           </Table>

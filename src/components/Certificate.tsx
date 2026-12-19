@@ -20,9 +20,9 @@ export async function CertificateLinks({ id }: { id: string }) {
   );
 }
 
-/** Certificado emitido, con la opción de revocarlo. */
-export async function IssuedCertificate({ certificate, revoke, hidden, warning }: {
-  certificate: Certificate; revoke: FormAction; hidden: Record<string, string>; warning?: string;
+/** Certificado emitido, con la opción de revocarlo. "correct" es la página para sustituirlo. */
+export async function IssuedCertificate({ certificate, revoke, hidden, warning, correct }: {
+  certificate: Certificate; revoke: FormAction; hidden: Record<string, string>; warning?: string; correct?: string;
 }) {
   const { t } = await getTexts();
   const id = `reason-${certificate._id}`;
@@ -31,6 +31,7 @@ export async function IssuedCertificate({ certificate, revoke, hidden, warning }
       <Sol hash={certificate.hash} label={t('Sol de la huella')} />
       <CertificateLinks id={certificate._id} />
       {warning && <p className="alerta">{warning}</p>}
+      {correct && <Link href={`${correct}/${certificate._id}`}>{t('Corregir')}<span className="oculto">: {certificate.studentName}</span></Link>}
       <details className="peligro">
         <summary>{t('Revocar')}</summary>
         <ActionForm action={revoke}>

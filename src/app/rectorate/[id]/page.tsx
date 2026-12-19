@@ -11,7 +11,7 @@ import { getTexts, titled } from '@/i18n/server';
 import { Student } from '@/models';
 import type { Result } from '@/services/certificates';
 import { approveProposal, rejectProposal } from '../actions';
-import { requireProposal } from '../proposal';
+import { correctedAmong, requireProposal } from '../proposal';
 
 export const generateMetadata = () => titled('Revisar propuesta');
 
@@ -27,6 +27,7 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
       return null;
     }),
   ]);
+  const corrects = (await correctedAmong([certificate])).size > 0;
   const own = certificate.proposedBy === approver.userId;
   const parts = review?.parts ?? certificate.parts.map((part) => ({ ...part, result: 'unavailable' as const }));
   const canApprove = !own && review?.intact && parts.every(({ result }) => result === 'valid');
@@ -48,6 +49,7 @@ export default async function Proposal({ params }: PageProps<'/rectorate/[id]'>)
             <div><dt>{t('Alumno')}</dt><dd>{certificate.studentName}{student && <><br /><span className="nota">{student.email}</span></>}</dd></div>
             <div><dt>{t('Escuela')}</dt><dd>{certificate.school}</dd></div>
             <div><dt>{t('Propuesto por')}</dt><dd>{certificate.professorName}</dd></div>
+            {corrects && <div><dt>{t('Corrección')}</dt><dd>{t('Corrige a uno anterior')}</dd></div>}
             {certificate.authorisedAt && certificate.learning && (
               <>
                 <div><dt>{t('Microcredencial')}</dt><dd>{t('Aprobada por la Comisión el {date}', { date: date(certificate.authorisedAt) })}</dd></div>

@@ -28,7 +28,7 @@ test('las páginas no tienen fallos de accesibilidad detectables', async () => {
     [null, '/'], [null, '/verify'], [null, `/verify/${_id}`], [null, '/accessibility'], [null, '/guide'],
     [null, share.match(/\/share\/[\w-]{20,}/)![0]],
     [student, '/student'], [student, '/student/certificates'], [student, '/student/certificates/share'], [student, '/notices'],
-    [professor, '/professor'], [professor, '/professor/courses/new'], [professor, base],
+    [professor, '/professor'], [professor, '/professor/courses/new'], [professor, base], [professor, `${base}/correct/${_id}`],
     ...['edit', 'import', 'activity'].map((page): [typeof student | null, string] => [professor, `${base}/${page}`]),
     ...['', '/staff', '/degrees', '/programs', '/programs/new', '/certificates', '/activity'].map((page): [typeof student | null, string] => [manager, school + page]),
     [approver, '/rectorate'], [commission, '/commission'],

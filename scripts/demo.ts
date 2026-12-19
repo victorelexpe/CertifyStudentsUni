@@ -107,17 +107,23 @@ async function seed() {
   for (const [student, course] of [[ana, networks], [ana, charts], [marta, networks]] as const) {
     const key = { studentId: student._id, courseId: course._id };
     const enrollment = await Enrollment.create({ ...key, completedTasks: course.tasks });
-    const certificate = await service.issue({ student, course: { ...course.toObject(), school: informatics }, enrollment });
+    // El de Marta salió con una errata, ya corregida en su cuenta: Carmen puede sustituirlo.
+    const named = student === marta ? { ...student.toObject(), displayName: 'Marta León Duarta' } : student;
+    const certificate = await service.issue({ student: named, course: { ...course.toObject(), school: informatics }, enrollment });
     await record([
       { ...key, action: 'enrolled' },
       { ...key, action: 'progress', professorName, from: 0, to: course.tasks },
       { ...key, action: 'issued', professorName, certificateId: certificate?._id },
     ]);
   }
-  // Marta ha terminado la microcredencial y su certificado espera la firma del rectorado.
-  const finished = { studentId: marta._id, courseId: ethics._id };
-  const enrollment = await Enrollment.create({ ...finished, completedTasks: ethics.tasks });
-  const proposed = await service.issue({ student: marta, course: { ...ethics.toObject(), school: informatics }, enrollment });
+  // Cuatro alumnos han terminado la microcredencial y sus certificados esperan la firma del rectorado.
+  const waiting = [];
+  for (const student of [marta, students[2], students[4], students[5]]) {
+    const finished = { studentId: student._id, courseId: ethics._id };
+    const enrollment = await Enrollment.create({ ...finished, completedTasks: ethics.tasks });
+    const proposed = await service.issue({ student, course: { ...ethics.toObject(), school: informatics }, enrollment });
+    waiting.push({ ...finished, action: 'enrolled' as const }, { ...finished, action: 'proposed' as const, professorName, certificateId: proposed?._id });
+  }
   await Enrollment.create({ studentId: students[1]._id, courseId: ethics._id, completedTasks: ethics.tasks });
   await record([
     { courseId: ethics._id, action: 'created', professorName },
@@ -125,8 +131,7 @@ async function seed() {
     { courseId: ethics._id, action: 'authorised', professorName: 'Andrés Molina' },
     { courseId: pending._id, action: 'created', professorName },
     { courseId: pending._id, action: 'detailsApproved', professorName: addedBy },
-    { ...finished, action: 'enrolled' },
-    { ...finished, action: 'proposed', professorName, certificateId: proposed?._id },
+    ...waiting,
   ]);
   // Después Carmen ha ampliado uno de ellos: Elena lo tiene por revisar.
   await charts.set({ learningSentAt: new Date(), 'learning.hours': 75, 'learning.ects': 3 }).save();

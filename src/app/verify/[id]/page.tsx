@@ -22,23 +22,27 @@ const RESULTS: Record<Exclude<Result, 'not-found'>, { tone: string; heading: str
   unavailable: { tone: 'gris', heading: 'No se puede comprobar ahora', detail: 'El registro no responde. Esto no significa que el certificado sea falso.' },
 };
 
+/** Se corrigió: otro lo sustituye y está en vigor. */
+const REPLACED = { tone: 'gris', heading: 'Certificado sustituido', detail: 'Se corrigió y hay otro en vigor. Este ya no tiene validez.' };
+
 const verify = cache((id: string) => container().certificates.verify(id));
 
 export async function generateMetadata({ params }: PageProps<'/verify/[id]'>) {
-  const { result } = await verify((await params).id);
+  const { result, replacement } = await verify((await params).id);
   const { t } = await getTexts();
-  return { title: t(result === 'not-found' ? 'Certificado no encontrado' : RESULTS[result].heading), robots: { index: false } };
+  return { title: t(result === 'not-found' ? 'Certificado no encontrado' : (replacement ? REPLACED : RESULTS[result]).heading), robots: { index: false } };
 }
 
 export default async function Verified({ params }: PageProps<'/verify/[id]'>) {
   const { id } = await params;
-  const { result, certificate, registeredHash, currentHash } = await verify(id);
+  const { result, certificate, replacement, registeredHash, currentHash } = await verify(id);
   if (result === 'not-found') notFound();
   const { t } = await getTexts();
   return (
     <>
-      <Banner {...RESULTS[result]} />
+      <Banner {...(replacement ? REPLACED : RESULTS[result])} />
       <div className="pagina">
+        {replacement && <p className="sustituto"><Link className="boton" href={`/verify/${replacement}`}>{t('Ver el certificado en vigor')}</Link></p>}
         {certificate && <div className="comprobado"><Diploma data={certificate} /><Data certificate={certificate} /></div>}
         {registeredHash && currentHash && (
           <div className="panel comparacion">

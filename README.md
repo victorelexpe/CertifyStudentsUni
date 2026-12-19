@@ -84,6 +84,7 @@ flowchart LR
 
 - **Doble firma.** Escuela y rectorado son organizaciones distintas en Fabric y cada una firma con su clave. El contrato impide que una misma organización proponga y apruebe, y la plataforma impide que lo haga una misma persona. Sin la segunda firma, la comprobación pública nunca da el certificado por bueno.
 - **El rectorado firma lo que ve**: solo puede aprobar si los datos conservan la huella propuesta y todos los cursos siguen en vigor. Si rechaza, indica el motivo y la escuela puede proponer otro.
+- **También por grupos.** Las propuestas iguales de un curso o programa se revisan juntas: el rectorado comprueba los datos comunes y los nombres, desmarca las dudosas y firma las demás. Cada certificado lleva su propia firma, y si una falla las otras siguen.
 - **Solo cuentan los cursos con certificado en vigor**, y antes de proponer se comprueba cada uno contra el registro.
 - **Su huella incluye las de todos sus cursos**: no se puede añadir, quitar ni cambiar ninguno sin que se note.
 - **Si después se revoca un curso**, la comprobación pública del programa pasa a «pendiente de revisión» y el responsable recibe el aviso en su lista. Revocarlo es decisión suya y no necesita al rectorado.
@@ -152,7 +153,7 @@ Si se configuran `SMTP_URL` y `MAIL_FROM`, la plataforma avisa de lo que espera 
 
 | Quién | Cuándo |
 |---|---|
-| Alumnado | Su certificado está listo |
+| Alumnado | Su certificado está listo, o se ha corregido |
 | Profesorado | Le aprueban o devuelven los datos de un curso o una microcredencial, o el rectorado rechaza un certificado que propuso |
 | Responsables de escuela | La Comisión decide sobre una microcredencial, o el rectorado rechaza un certificado que propusieron |
 | Responsables, Comisión y rectorado | Un resumen de lo pendiente, los días laborables desde las ocho: solo si hay algo nuevo, o cada semana mientras siga pendiente |
@@ -227,7 +228,7 @@ Es una autoevaluación: falta probarla con personas que usen lectores de pantall
 - **Fabric manda.** Si MongoDB y Fabric no coinciden, el certificado se muestra como no fiable.
 - **Fallos recuperables.** Si Fabric no responde al emitir, el certificado queda pendiente y el profesor puede reintentarlo sin crear duplicados.
 - **La web funciona sin JavaScript.** Las páginas se generan en el servidor y los formularios se envían igual; con JavaScript no hace falta recargar y los errores conservan lo escrito.
-- **Corrección de errores.** Un certificado con el nombre mal escrito se revoca, se corrige el nombre y el profesor emite otro.
+- **Corrección de errores.** Un certificado no se edita: se sustituye. El profesor ve qué cambia, el antiguo se revoca y se emite otro. Quien compruebe el antiguo, también con un QR impreso, ve un enlace al que está en vigor.
 
 ## Instalación completa
 
@@ -299,6 +300,8 @@ npm run typecheck
 - «Salir» cierra la sesión de la aplicación, no la de la universidad. En un ordenador compartido hay que cerrar también el navegador.
 - Los alumnos de Moodle se traen cuando el profesor lo pide; no hay sincronización automática. Se relacionan por el correo, que debe ser el mismo en ambos sitios.
 - Los avisos por correo se han probado con un buzón local, no con el servidor de la UPM. No avisan de las revocaciones, las peticiones de cambio de nombre ni la caducidad de una microcredencial.
+- El enlace de un certificado corregido a su sustituto lo guarda la plataforma, no la blockchain. Antes de mostrarlo se comprueba que el nuevo es auténtico. Los enlaces que el alumno había compartido no pasan al nuevo: tiene que crear otro.
+- Al corregir un certificado de programa o de microcredencial, el alumno no tiene ninguno en vigor hasta que firma el rectorado.
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
 - Aquí un mismo servidor guarda las claves de la escuela y del rectorado. La doble firma protege de errores y abusos de las personas, pero no de quien controle ese servidor: para eso, el rectorado tendría que firmar desde uno propio.
 - La fecha de emisión de un certificado de programa o de microcredencial es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.

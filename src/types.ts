@@ -56,11 +56,12 @@ export interface Certificate extends Diploma {
   issuer: string; issuedAt: Date; salt: string; hash: string; ledgerTx?: string; status: CertificateStatus;
   proposedBy?: string; approverName?: string; decidedAt?: Date; approvalTx?: string;
   revokedAt?: Date; revocationReason?: string; active: boolean;
+  corrected?: boolean; // se revocó para emitir otro con los datos corregidos
 }
 
 export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'synced' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked' | 'renamed'
   | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected' | 'detailsApproved' | 'detailsReturned'
-  | 'authorised' | 'microReturned' | 'renewalAsked';
+  | 'authorised' | 'microReturned' | 'renewalAsked' | 'corrected';
 export interface Activity {
   _id: Id; courseId: Id; action: Action; professorName?: string; studentId?: string; certificateId?: string;
   from?: number; to?: number; at: Date;

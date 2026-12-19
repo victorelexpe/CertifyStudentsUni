@@ -1,7 +1,7 @@
 'use server';
 
 import { requireManager, requireProgram, requireSchoolCourse } from '@/access';
-import { attempt, field, fields, flash, issueSelected, onLedger, record, type ActionState } from '@/actions';
+import { attempt, field, fields, flash, issueSelected, onLedger, record, replaceCertificate, type ActionState } from '@/actions';
 import { container } from '@/container';
 import { AppError } from '@/errors';
 import { Activity, Certificate, Course, Program, School, Staff, Student } from '@/models';
@@ -208,6 +208,22 @@ export async function revokeProgramCertificate(_: ActionState, form: FormData) {
     await onLedger(() => container().certificates.revoke(certificate, reason));
     await record(program._id, managerName, [{ action: 'revoked', studentId: certificate.studentId, certificateId: certificate._id }]);
     await flash('Certificado de {name} revocado.', { name: certificate.studentName });
+    return `/school/${school._id}/programs/${program._id}`;
+  });
+}
+
+/** Propone otro certificado del programa con los datos corregidos y revoca el anterior. */
+export async function correctProgramCertificate(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { user, school, program, managerName } = await programOf(form);
+    const reason = text(form.get('reason'), 'Motivo', 200);
+    const row = (await candidatesOf(program)).find(({ certificate }) => certificate?._id === field(form, 'certificateId'));
+    if (!row?.certificate) throw new AppError(404, 'El certificado no existe.');
+    const { certificate, student, finished, parts } = row;
+    const details = await onLedger(() => container().certificates.forProgram({
+      student, program, school, managerId: user.id, managerName, parts: finished ? parts : null,
+    }));
+    await replaceCertificate({ form, certificate, student, details, reason, by: managerName });
     return `/school/${school._id}/programs/${program._id}`;
   });
 }

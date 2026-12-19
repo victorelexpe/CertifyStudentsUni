@@ -137,7 +137,7 @@ progress::-moz-progress-bar { background: var(--azul); }
 .hoja .sol { position: absolute; right: 4.4cqw; bottom: 3.6cqw; width: 15cqw; }
 .hoja input:not([type=radio]) { display: block; width: 100%; min-height: 0; margin: .4cqw 0 0 -.8cqw; padding: 0 .8cqw; border: 0; border-bottom: 2px dashed var(--azul); border-radius: 0; background: #eaf7fd; font-size: max(16px, 5cqw); font-weight: 500; line-height: 1.25; }
 .sol { display: block; width: 100%; height: auto; overflow: visible; fill: var(--oro); }
-.anulado .hoja { filter: grayscale(1); opacity: .55; }
+.anulado .hoja { filter: grayscale(1); opacity: .8; }
 
 /* Señal de resultado: marca de verificación o aspa, sin depender solo del color */
 .senal { position: relative; flex: none; display: inline-block; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--azul); }
@@ -325,6 +325,10 @@ progress::-moz-progress-bar { background: var(--azul); }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .entrada + .comprobado, .alerta + .comprobado { margin-top: 28px; }
 .decision { margin: 20px 0 12px; }
+.sustituto { margin-bottom: 28px; }
+.decision label { display: block; margin-bottom: 6px; font-weight: 650; }
+.decision input + .boton { margin-top: 14px; }
+.emitido > a { font-weight: 650; }
 .programas { align-items: center; margin-top: 20px; }
 .programas .entrada { flex: 1 1 420px; margin: 0; }
 .programas .boton { margin: 0; }

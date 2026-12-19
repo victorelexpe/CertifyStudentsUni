@@ -67,6 +67,19 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
     }))));
   });
 
+  const certificateCorrected = safely(async (courseName: string, studentId: string) => {
+    await queue((await Student.findById(studentId).lean())?.email, ({ t }) => ({
+      subject: t('Hemos corregido tu certificado de «{name}»', { name: courseName }),
+      course: courseName,
+      lines: [
+        t('El anterior ya no vale, pero quien lo compruebe verá un enlace al nuevo.'),
+        t('Vuelve a descargar el PDF y la credencial digital. Si lo habías compartido, crea otro enlace.'),
+      ],
+      label: t('Ver mis certificados'),
+      path: '/student/certificates',
+    }));
+  });
+
   /** Al profesor, cuando la escuela decide sobre los datos académicos. Sin motivo, los ha aprobado. */
   const learningDecided = safely(async ({ _id, name, micro, professorId, schoolId }: CourseDoc, reason: string) => {
     await queue(await emailOf(professorId, schoolId), ({ t }) => ({
@@ -220,7 +233,7 @@ export function createNotices(config: Pick<Config, 'mail' | 'publicUrl' | 'authM
   }
 
   return {
-    enabled, demo, certificatesReady, learningDecided, microDecided, proposalRejected, remind, deliver,
+    enabled, demo, certificatesReady, certificateCorrected, learningDecided, microDecided, proposalRejected, remind, deliver,
     start() {
       if (!enabled) return;
       timer = setInterval(tick, EVERY);

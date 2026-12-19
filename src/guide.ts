@@ -73,6 +73,7 @@ export const guide: Section[] = [
           { label: 'Certificado revocado', text: { es: 'Se emitió, pero se anuló después. Ya no vale.', en: 'It was issued but later cancelled. It is no longer valid.' } },
           { label: 'Certificado no fiable', text: { es: 'Los datos no coinciden con el registro o falta una aprobación. No lo aceptes.', en: 'The details do not match the register, or an approval is missing. Do not accept it.' } },
           { label: 'Certificado pendiente de revisión', text: { es: 'Es un programa auténtico, pero alguno de sus cursos ya no está en vigor. Pregunta a la escuela.', en: 'An authentic programme, but one of its courses is no longer in force. Ask the school.' } },
+          { label: 'Certificado sustituido', text: { es: 'Se corrigió. Este ya no vale, pero tienes un enlace al que está en vigor.', en: 'It was corrected. This one is no longer valid, but there is a link to the one in force.' } },
           { label: 'Certificado pendiente de aprobar', text: { es: 'La escuela lo ha propuesto y falta el rectorado. Todavía no vale.', en: 'The school has proposed it and the Rector’s Office has not decided. It is not valid yet.' } },
           { label: 'Certificado no aprobado', text: { es: 'El rectorado lo rechazó. No vale.', en: 'The Rector’s Office rejected it. It is not valid.' } },
           { label: 'Certificado sin registrar todavía', text: { es: 'La emisión no ha terminado. Prueba más tarde.', en: 'Issuing has not finished. Try again later.' } },
@@ -126,8 +127,8 @@ export const guide: Section[] = [
       {
         title: { es: 'Corregir tu nombre', en: 'Correct your name' },
         intro: {
-          es: 'Si la universidad ya lo ha confirmado, usa [[Pedir una corrección]] en [[Mis cursos]]. Lo decide un profesor de tus cursos. Los certificados ya emitidos conservan el nombre anterior: pide que te los emitan de nuevo.',
-          en: 'If the university has already confirmed it, use [[Pedir una corrección]] under [[Mis cursos]]. A teacher of one of your courses decides. Certificates already issued keep the old name: ask for new ones.',
+          es: 'Si la universidad ya lo ha confirmado, usa [[Pedir una corrección]] en [[Mis cursos]]. Lo decide un profesor de tus cursos. Los certificados ya emitidos conservan el nombre anterior: pide a cada profesor que los corrija.',
+          en: 'If the university has already confirmed it, use [[Pedir una corrección]] under [[Mis cursos]]. A teacher of one of your courses decides. Certificates already issued keep the old name: ask each teacher to correct them.',
         },
       },
       {
@@ -219,10 +220,17 @@ export const guide: Section[] = [
       {
         title: { es: 'Corregir un certificado', en: 'Correct a certificate' },
         intro: {
-          es: 'Un certificado emitido no se edita. Pulsa [[Revocar]], escribe el motivo, que verá el alumno, corrige lo que haga falta y emite otro.',
-          en: 'An issued certificate cannot be edited. Press [[Revocar]], enter the reason, which the student will see, correct what is needed and issue a new one.',
+          es: 'Un certificado emitido no se edita: se sustituye por otro.',
+          en: 'An issued certificate cannot be edited: it is replaced by another.',
         },
+        steps: [
+          { es: 'Corrige primero el dato: acepta el nombre que pide el alumno o cambia el curso.', en: 'First correct the detail: accept the name the student asks for, or change the course.' },
+          { es: 'Pulsa [[Corregir]] junto al certificado. Verás qué cambia y cómo quedará.', en: 'Press [[Corregir]] next to the certificate. You will see what changes and how it will look.' },
+          { es: 'Escribe el motivo, que verá el alumno, y pulsa [[Sustituir certificado]].', en: 'Enter the reason, which the student will see, and press [[Sustituir certificado]].' },
+        ],
         notes: [
+          { es: 'Quien compruebe el antiguo verá un enlace al nuevo. Así siguen sirviendo los QR ya impresos.', en: 'Anyone who verifies the old one will see a link to the new one, so printed QR codes still work.' },
+          { es: 'Si no debió emitirse, usa [[Revocar]]: se anula sin sustituirlo.', en: 'If it should not have been issued, use [[Revocar]]: it is cancelled without a replacement.' },
           { es: 'Si un alumno pide corregir su nombre, el aviso sale en la página del curso, con [[Aceptar cambio]] y [[Rechazar]].', en: 'If a student asks to correct their name, the request appears on the course page with [[Aceptar cambio]] and [[Rechazar]].' },
           { es: 'En [[Historial]] queda quién hizo cada cosa y cuándo.', en: '[[Historial]] records who did what and when.' },
         ],
@@ -279,7 +287,7 @@ export const guide: Section[] = [
         ],
         notes: [
           { es: 'El programa suma horas y créditos solo si la escuela los aprobó en todos sus cursos.', en: 'A programme adds up hours and credits only if the school approved them in all its courses.' },
-          { es: 'Si después se revoca uno de los cursos, te avisará en la lista. Tú decides si revocas también el programa.', en: 'If one of its courses is later revoked, the list will tell you. You decide whether to revoke the programme too.' },
+          { es: 'Si después se revoca uno de los cursos, te avisará en la lista. Con [[Corregir]] propones otro con los cursos al día. También puedes revocarlo.', en: 'If one of its courses is later revoked, the list will tell you. [[Corregir]] lets you propose a new one with up-to-date courses. You can also revoke it.' },
         ],
       },
       {
@@ -320,6 +328,7 @@ export const guide: Section[] = [
         steps: [
           { es: 'En [[Rectorado]], pulsa [[Revisar]] en la propuesta.', en: 'Under [[Rectorado]], press [[Revisar]] on the proposal.' },
           { es: 'Comprueba el certificado. En un programa, cada curso debe aparecer como [[Auténtico]].', en: 'Check the certificate. In a programme, each course must appear as [[Auténtico]].' },
+          { es: 'Si hay varias iguales, pulsa [[Revisar juntos]]: compruebas los datos comunes y los nombres, desmarcas los dudosos y firmas el resto con [[Aprobar los marcados]].', en: 'If there are several alike, press [[Revisar juntos]]: check the shared details and the names, untick any you are unsure about and sign the rest with [[Aprobar los marcados]].' },
           { es: 'Pulsa [[Aprobar certificado]], o [[Rechazar]] e indica el motivo. Lo verá quien lo propuso.', en: 'Press [[Aprobar certificado]], or [[Rechazar]] and give a reason. Whoever proposed it will see it.' },
         ],
         notes: [

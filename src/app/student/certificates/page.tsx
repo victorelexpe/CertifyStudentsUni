@@ -42,7 +42,7 @@ export default async function Certificates() {
               </p>
             ) : certificate.status === 'revoked' && certificate.revokedAt ? (
               <p className="alerta">
-                {t('Revocado el {date}. Motivo: {reason}', { date: date(certificate.revokedAt), reason: certificate.revocationReason ?? '' })}
+                {t(certificate.corrected ? 'Sustituido para corregirlo el {date}. Motivo: {reason}' : 'Revocado el {date}. Motivo: {reason}', { date: date(certificate.revokedAt), reason: certificate.revocationReason ?? '' })}
               </p>
             ) : <p>{t('Pendiente de confirmarse en el registro.')}</p>}
           </article>

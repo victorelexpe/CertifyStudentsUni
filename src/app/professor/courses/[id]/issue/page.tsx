@@ -48,7 +48,7 @@ export default async function Issue({ params, searchParams }: PageProps<'/profes
       <div className="titular">
         <div>
           <h1>{title}</h1>
-          <p className="entrada">{micro && <>{t('El certificado será válido cuando lo firme el rectorado.')} </>}{t('Comprueba los nombres. Una vez emitido, un certificado no se edita: solo se puede revocar y emitir otro.')}</p>
+          <p className="entrada">{micro && <>{t('El certificado será válido cuando lo firme el rectorado.')} </>}{t('Comprueba los nombres. Una vez emitido, un certificado no se edita: para corregirlo hay que emitir otro.')}</p>
         </div>
         <button className="boton">{micro ? t('Enviar al rectorado') : t('Emitir')} {plural(items.length, 'certificado', 'certificados')}</button>
       </div>

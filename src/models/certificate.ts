@@ -35,6 +35,7 @@ const schema = new Schema({
   approvalTx: String,
   revokedAt: Date,
   revocationReason: String, // también el motivo de un rechazo
+  corrected: Boolean, // se revocó para sustituirlo: al comprobarlo se enlaza el que esté en vigor
   // true salvo si está revocado o rechazado; permite emitir otro
   active: { type: Boolean, default: true },
 });

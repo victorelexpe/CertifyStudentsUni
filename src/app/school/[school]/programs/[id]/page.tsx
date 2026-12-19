@@ -67,8 +67,8 @@ export default async function Program({ params }: PageProps<'/school/[school]/pr
                   <td>{done} {t('de {total}', { total })}</td>
                   <td>
                     {certificate ? (
-                      <IssuedCertificate certificate={certificate} revoke={revokeProgramCertificate} hidden={hidden}
-                        warning={affected ? t('Uno de sus cursos ya no está en vigor. Decide si lo revocas.') : undefined} />
+                      <IssuedCertificate certificate={certificate} correct={`${base}/correct`} revoke={revokeProgramCertificate} hidden={hidden}
+                        warning={affected ? t('Uno de sus cursos ya no está en vigor. Decide si lo corriges o lo revocas.') : undefined} />
                     ) : proposed ? <span className="estado">{t('Pendiente del rectorado')}</span> : canPropose ? (
                       <>
                         {rejected && (

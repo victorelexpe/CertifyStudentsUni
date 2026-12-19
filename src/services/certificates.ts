@@ -13,12 +13,19 @@ export type CheckedPart = Part & { result: Result };
 export interface Verification {
   result: Result;
   certificate?: Omit<CertificateDoc, 'parts'> & { parts: (Part & { result?: Result })[]; approvedAt?: Date };
+  replacement?: string; // el que está en vigor, si este se corrigió
   registeredHash?: string;
   currentHash?: string;
 }
 type Hashed = Pick<CertificateDoc, '_id' | 'studentName' | 'courseName' | 'courseDescription' | 'completedTasks'
   | 'professorName' | 'issuer' | 'salt' | 'school' | 'learning' | 'learningApprovedAt' | 'authorisedAt'> & { issuedAt: Date | string; parts?: Part[] };
-type Details = Omit<Hashed, '_id' | 'studentName' | 'issuer' | 'issuedAt' | 'salt'> & { proposedBy?: string };
+type Details = Omit<Hashed, '_id' | 'issuer' | 'issuedAt' | 'salt'> & { proposedBy?: string };
+interface ForCourse {
+  student: Student; course: Course & { school?: Pick<School, 'name'> }; enrollment: Pick<Enrollment, 'completedTasks'>;
+}
+interface ForProgram {
+  student: Student; program: Program; school: School; managerId: string; managerName: string; parts: CertificateDoc[] | null;
+}
 
 /**
  * Huella SHA-256 de todo lo que afirma el certificado. El orden de los campos es fijo.
@@ -82,7 +89,6 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
         ...current,
         ...details,
         _id: randomUUID(),
-        studentName: student.displayName || '',
         issuer: issuerName,
         issuedAt: new Date(),
         salt: randomBytes(16).toString('hex'),
@@ -98,15 +104,14 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     return certificate.status === 'pending' ? register(certificate) : null;
   }
 
-  /** Emite el certificado de un curso. El de una microcredencial queda propuesto al rectorado. */
-  async function issue({ student, course, enrollment }: {
-    student: Student; course: Course & { school?: Pick<School, 'name'> }; enrollment: Pick<Enrollment, 'completedTasks'>;
-  }) {
+  /** Lo que diría ahora el certificado de un curso. Falla si todavía no se puede emitir. */
+  function forCourse({ student, course, enrollment }: ForCourse) {
     if (enrollment.completedTasks < course.tasks) {
       throw new AppError(409, 'El alumno todavía no ha completado todas las tareas.');
     }
     if (course.micro && !course.authorised) throw new AppError(409, 'La Comisión todavía no ha aprobado esta microcredencial.');
-    return create(student, course._id, {
+    return {
+      studentName: student.displayName ?? '',
       courseName: course.name,
       courseDescription: course.description,
       completedTasks: enrollment.completedTasks,
@@ -114,8 +119,11 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
       ...(course.school && { school: course.school.name }),
       ...inUse(course),
       ...(course.micro && { proposedBy: course.professorId }),
-    });
+    };
   }
+
+  /** Emite el certificado de un curso. El de una microcredencial queda propuesto al rectorado. */
+  const issue = async (request: ForCourse) => create(request.student, request.course._id, forCourse(request));
 
   /** Comprueba en el registro los certificados de curso que forman un programa. */
   const checkParts = (parts: Part[]): Promise<CheckedPart[]> => Promise.all(parts.map(async (part) => ({
@@ -130,10 +138,8 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     }
   }
 
-  /** Propone al rectorado el certificado de un programa. "parts" son los certificados de sus cursos. */
-  async function proposeProgram({ student, program, school, managerId, managerName, parts }: {
-    student: Student; program: Program; school: School; managerId: string; managerName: string; parts: CertificateDoc[] | null;
-  }) {
+  /** Lo que diría ahora el certificado de un programa. "parts" son los certificados de sus cursos. */
+  async function forProgram({ student, program, school, managerId, managerName, parts }: ForProgram) {
     if (!parts?.length) throw new AppError(409, 'El alumno todavía no ha completado el programa.');
     if (parts.some(({ studentName }) => studentName !== student.displayName)) {
       throw new AppError(409, 'Alguno de sus certificados de curso está a otro nombre. Hay que revocarlo y emitir otro antes.');
@@ -141,7 +147,8 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     const included = parts.map(({ _id, courseName, hash }) => ({ certificateId: _id, courseName, hash }));
     await requireValid(included);
     const learning = totalOf(parts);
-    return create(student, program._id, {
+    return {
+      studentName: student.displayName ?? '',
       courseName: program.name,
       courseDescription: program.description,
       completedTasks: parts.length,
@@ -150,8 +157,11 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
       proposedBy: managerId,
       parts: included,
       ...(learning && { learning }),
-    });
+    };
   }
+
+  /** Propone al rectorado el certificado de un programa. */
+  const proposeProgram = async (request: ForProgram) => create(request.student, request.program._id, await forProgram(request));
 
   /** Lo que ve el rectorado antes de decidir: si los datos son los propuestos y cómo está cada curso. */
   async function review(certificate: CertificateDoc) {
@@ -193,7 +203,8 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     await decide(certificate, approver, { status: 'rejected', active: false, revocationReason: reason });
   }
 
-  async function revoke(certificate: CertificateDoc, reason: string) {
+  /** Con "corrected", se revoca para emitir otro: quien compruebe este verá el que esté en vigor. */
+  async function revoke(certificate: CertificateDoc, reason: string, corrected = false) {
     if (certificate.status !== 'issued') {
       throw new AppError(409, 'Solo se puede revocar un certificado ya registrado.');
     }
@@ -203,8 +214,14 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     await credentials.revoke(certificate._id);
     await Certificate.updateOne(
       { _id: certificate._id },
-      { status: 'revoked', active: false, revokedAt: new Date(), revocationReason: reason },
+      { status: 'revoked', active: false, revokedAt: new Date(), revocationReason: reason, ...(corrected && { corrected }) },
     );
+  }
+
+  /** El certificado en vigor que sustituye a uno corregido. También se comprueba en el registro. */
+  async function replacementOf({ corrected, studentId, courseId }: CertificateDoc) {
+    const next = corrected && await Certificate.findOne({ studentId, courseId, status: 'issued', active: true }).lean();
+    return next && (await verify(next._id)).result === 'valid' ? { replacement: next._id } : {};
   }
 
   /** El registro es la fuente de verdad: lo que diga prevalece sobre MongoDB. */
@@ -227,7 +244,7 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     // Sin la aprobación no es un certificado: no se muestran sus datos.
     if (entry.status === 'PROPOSED') return { result: 'proposed' };
     if (entry.status === 'REJECTED') return { result: 'rejected' };
-    if (entry.status === 'REVOKED') return { result: 'revoked', certificate };
+    if (entry.status === 'REVOKED') return { result: 'revoked', certificate, ...await replacementOf(certificate) };
     if (!needsApproval(certificate)) return { result: 'valid', certificate };
     // Si se registró sin la firma del rectorado, no vale, aunque la huella coincida.
     if (!entry.approvedAt) return { result: 'unapproved' };
@@ -239,7 +256,7 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
     return { result: parts.every((part) => part.result === 'valid') ? 'valid' : 'affected', certificate: checked };
   }
 
-  return { issue, proposeProgram, review, approve, reject, revoke, verify };
+  return { create, forCourse, forProgram, issue, proposeProgram, review, approve, reject, revoke, verify };
 }
 
 export type CertificateService = ReturnType<typeof createCertificateService>;

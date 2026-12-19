@@ -1,7 +1,7 @@
 'use server';
 
 import { requireCourse, requireProfessor } from '@/access';
-import { attempt, field, fields, flash, issueSelected, onLedger, record, type ActionState } from '@/actions';
+import { attempt, field, fields, flash, issueSelected, onLedger, record, replaceCertificate, type ActionState } from '@/actions';
 import { container } from '@/container';
 import { AppError } from '@/errors';
 import { inUse, sameLearning, stamp } from '@/learning';
@@ -148,7 +148,7 @@ export async function decideName(_: ActionState, form: FormData) {
     await resolveRequest({ course, studentId, name, accept, professorName });
     if (!accept) await flash('Petición rechazada.');
     else if (await Certificate.exists({ studentId, active: true })) {
-      await flash('Nombre cambiado a {name}. Los certificados que ya tiene conservan el anterior: revócalos y emite otros si hace falta.', { name });
+      await flash('Nombre cambiado a {name}. Los certificados que ya tiene conservan el anterior: pulsa «Corregir» en cada uno.', { name });
     } else await flash('Nombre cambiado a {name}.', { name });
     return `/professor/courses/${course._id}`;
   });
@@ -163,6 +163,20 @@ export async function revokeCertificate(_: ActionState, form: FormData) {
     await onLedger(() => container().certificates.revoke(certificate, reason));
     await record(course._id, staffName, [{ action: 'revoked', studentId: certificate.studentId, certificateId: certificate._id }]);
     await flash('Certificado de {name} revocado.', { name: certificate.studentName });
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+/** Emite otro certificado con los datos corregidos y revoca el anterior. */
+export async function correctCertificate(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName } = await courseOf(form);
+    const reason = text(form.get('reason'), 'Motivo', 200);
+    const certificate = await Certificate.findOne({ _id: field(form, 'certificateId'), courseId: course._id, status: 'issued' }).lean();
+    const row = (await classOf(course._id)).find(({ student }) => student._id === certificate?.studentId);
+    if (!certificate || !row) throw new AppError(404, 'El certificado no existe.');
+    const details = container().certificates.forCourse({ student: row.student, course, enrollment: row });
+    await replaceCertificate({ form, certificate, student: row.student, details, reason, by: staffName });
     return `/professor/courses/${course._id}`;
   });
 }
