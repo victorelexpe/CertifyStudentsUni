@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireProfessor } from '@/access';
 import { getTexts, titled } from '@/i18n/server';
+import { reviewOf } from '@/learning';
 import { Certificate, Course, Enrollment, Student } from '@/models';
 import { teaches, withSchools } from '@/services/staff';
 
@@ -32,7 +33,8 @@ export default async function Courses() {
       )}
       {courses.length > 0 ? (
         <div className="rejilla">
-          {courses.map(({ _id, name, description, school, tasks }) => {
+          {courses.map((course) => {
+            const { _id, name, description, school, tasks } = course;
             const enrolled = enrollments.filter(({ courseId }) => courseId.equals(_id));
             const waiting = enrolled.filter(({ completedTasks, studentId }) => completedTasks >= tasks
               && !certified.has(`${_id} ${studentId}`)).length;
@@ -45,6 +47,7 @@ export default async function Courses() {
                 <div className="pie-panel">
                   <span>{plural(enrolled.length, 'alumno', 'alumnos')}, {plural(tasks, 'tarea', 'tareas')}</span>
                   {requests > 0 && <span className="estado">{plural(requests, 'nombre por revisar', 'nombres por revisar')}</span>}
+                  {reviewOf(course) === 'returned' && <span className="estado">{t('Datos académicos devueltos')}</span>}
                   {waiting > 0 && <span className="estado">{t('{count} por emitir', { count: waiting })}</span>}
                 </div>
               </article>

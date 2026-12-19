@@ -1,5 +1,5 @@
 import type { Texts } from './i18n/index.ts';
-import type { Learning } from './types.ts';
+import type { Course, Learning } from './types.ts';
 
 /*
  * Datos académicos de un curso: los que la Recomendación del Consejo de la UE de 2022 pide a las
@@ -22,19 +22,36 @@ export const LEVELS = [
   { value: 8, label: 'Nivel 8 (doctorado)' },
 ];
 
-/** Resumen de una línea: horas, créditos, nivel y modalidad. */
-export function factsOf({ hours, ects, level, mode }: Learning, { t, plural, number }: Texts) {
+/** Los datos en un orden fijo, para compararlos y para la huella. */
+export const valuesOf = (learning: Learning) => [
+  learning.hours, learning.ects ?? null, learning.level ?? null, learning.mode ?? null, learning.assessment ?? null, learning.outcomes,
+];
+/** Fecha exacta para un campo oculto: indica qué versión se está viendo. */
+export const stamp = (date?: Date) => date?.toISOString() ?? '';
+export const sameLearning = (a?: Learning, b?: Learning) => (
+  JSON.stringify(a && valuesOf(a)) === JSON.stringify(b && valuesOf(b)));
+
+/** Cómo está la revisión de la escuela. Volver a los datos aprobados no necesita otra aprobación. */
+export function reviewOf({ learning, approved, learningReturned }: Pick<Course, 'learning' | 'approved' | 'learningReturned'>) {
+  if (!learning) return 'none';
+  if (sameLearning(learning, approved?.learning)) return 'approved';
+  return learningReturned ? 'returned' : 'pending';
+}
+
+/** Resumen de una línea: horas, créditos, nivel, modalidad y, si la hay, la aprobación de la escuela. */
+export function factsOf({ hours, ects, level, mode }: Learning, { t, plural, number, date }: Texts, approvedAt?: Date) {
   return [
     plural(hours, 'hora', 'horas'),
     ects && `${number(ects)} ECTS`,
     level && t('Nivel {level} EQF', { level }),
     mode && t(MODES[mode].label),
+    approvedAt && t('Aprobado por la escuela el {date}', { date: date(approvedAt) }),
   ].filter(Boolean).join(' · ');
 }
 
-/** Un programa suma las horas y los créditos de sus cursos, solo si todos los indican. */
-export function totalOf(parts: { learning?: Learning }[]): Learning | undefined {
-  const all = parts.flatMap(({ learning }) => learning ?? []);
+/** Un programa suma las horas y los créditos de sus cursos, solo si en todos los ha aprobado la escuela. */
+export function totalOf(parts: { learning?: Learning; learningApprovedAt?: Date }[]): Learning | undefined {
+  const all = parts.flatMap(({ learning, learningApprovedAt }) => (learningApprovedAt && learning) || []);
   if (!all.length || all.length < parts.length) return undefined;
   const credits = all.flatMap(({ ects }) => ects ?? []);
   return {

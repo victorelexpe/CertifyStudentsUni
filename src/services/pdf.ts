@@ -68,7 +68,7 @@ export async function renderCertificate(certificate: Certificate, { verifyUrl, d
 }) {
   const texts = textsFor(lang);
   const { t, date } = texts;
-  const { learning } = certificate;
+  const { learning, learningApprovedAt } = certificate;
   const qr = await QRCode.toBuffer(verifyUrl, { margin: 0, width: 400 });
   const doc = new PDFDocument({
     size: 'A4', layout: 'landscape', margin: 0, lang,
@@ -154,7 +154,7 @@ export async function renderCertificate(certificate: Certificate, { verifyUrl, d
   }
   if (learning) {
     tag('P', () => {
-      y = fitted(doc, factsOf(learning, texts), { x, y: y + (program ? 6 : 12), width: column, lines: 1, size: 11, min: 8, face: SANS, color: BLACK });
+      y = fitted(doc, factsOf(learning, texts, learningApprovedAt), { x, y: y + (program ? 6 : 12), width: column, lines: 1, size: 11, min: 8, face: SANS, color: BLACK });
     });
   }
   // Solo en el hueco que quede sobre el sol: la lista completa está en la página de comprobación.

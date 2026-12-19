@@ -39,7 +39,7 @@ async function seed() {
   const [computing, data] = informatics.degrees;
   const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
   const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
-  const [security, networks, charts] = await Course.create([
+  const [security, networks, charts, signals] = await Course.create([
     { ...carmen, degreeIds: [computing._id], name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5,
       learning: { hours: 100, ects: 4, level: 6, mode: 'onsite', assessment: 'Prácticas de laboratorio y examen final', outcomes: ['Analizar los riesgos de una red', 'Configurar un cortafuegos', 'Responder a un incidente'] } },
     { ...carmen, degreeIds: [computing._id, data._id], name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3,
@@ -49,6 +49,12 @@ async function seed() {
     { ...javier, degreeIds: telecom.degrees.map(({ _id }) => _id), name: 'Señales biomédicas', description: 'Adquisición y análisis de señales del cuerpo humano.', website: 'https://example.com/senales', tasks: 4,
       learning: { hours: 80, ects: 3, level: 7, mode: 'onsite', assessment: 'Prácticas con señales reales', outcomes: ['Registrar un electrocardiograma', 'Filtrar el ruido de una señal'] } },
   ], { ordered: true });
+  // Cada escuela aprobó hace un mes los datos académicos de sus cursos.
+  const approvedAt = new Date(Date.now() - 30 * 86_400_000);
+  for (const course of [security, networks, charts, signals]) {
+    const by = course === signals ? 'Alberto Reyes' : addedBy;
+    await course.set({ learningSentAt: approvedAt, approved: { learning: course.toObject().learning!, by, at: approvedAt } }).save();
+  }
   const people = [
     ['demo-ana', 'ana.garcia', 'Ana García López'],
     ['demo-luis', 'luis.martin', 'Luis Martín Peña'],
@@ -92,6 +98,9 @@ async function seed() {
       { ...key, action: 'issued', professorName, certificateId: certificate?._id },
     ]);
   }
+  // Después Carmen ha ampliado uno de ellos: Elena lo tiene por revisar.
+  await charts.set({ learningSentAt: new Date(), 'learning.hours': 75, 'learning.ects': 3 }).save();
+  await record([{ courseId: charts._id, action: 'edited', professorName }]);
   await record([
     { courseId: security._id, action: 'created', professorName },
     ...students.map(({ _id }) => ({ courseId: security._id, action: 'enrolled' as const, studentId: _id })),

@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { requireCourse } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden, Previews } from '@/components/Certificate';
+import { AcademicStatus } from '@/components/Learning';
 import { getTexts, titled } from '@/i18n/server';
+import { stamp } from '@/learning';
 import { Certificate } from '@/models';
 import { classOf } from '@/services/roster';
 import { issueCertificates } from '../../../actions';
@@ -29,7 +31,8 @@ export default async function Issue({ params, searchParams }: PageProps<'/profes
         courseName: course.name,
         courseDescription: course.description,
         professorName: course.professorName,
-        learning: course.learning,
+        learning: course.approved?.learning,
+        learningApprovedAt: course.approved?.at,
       },
     }));
   const back = <p className="volver"><Link href={`/professor/courses/${course._id}`}>{t('Volver al curso')}</Link></p>;
@@ -38,7 +41,7 @@ export default async function Issue({ params, searchParams }: PageProps<'/profes
   }
   return (
     <ActionForm className="pagina" action={issueCertificates}>
-      <Hidden values={{ courseId: String(course._id) }} />
+      <Hidden values={{ courseId: String(course._id), approvedAt: stamp(course.approved?.at) }} />
       {back}
       <div className="titular">
         <div>
@@ -47,6 +50,7 @@ export default async function Issue({ params, searchParams }: PageProps<'/profes
         </div>
         <button className="boton">{t('Emitir')} {plural(items.length, 'certificado', 'certificados')}</button>
       </div>
+      <AcademicStatus course={course} />
       <Previews items={items} />
     </ActionForm>
   );

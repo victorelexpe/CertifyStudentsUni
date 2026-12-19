@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { requireCourse } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden, IssuedCertificate, KeptCertificates } from '@/components/Certificate';
+import { AcademicStatus } from '@/components/Learning';
 import { NotebookBar } from '@/components/NotebookBar';
 import { Table } from '@/components/Table';
 import { Tasks } from '@/components/Tasks';
@@ -62,6 +63,8 @@ export default async function Course({ params }: PageProps<'/professor/courses/[
           {plural(waiting, 'alumno importado aún no ha entrado', 'alumnos importados aún no han entrado')}. <Link href={`${base}/import`}>{t('Ver lista')}</Link>
         </p>
       )}
+
+      <AcademicStatus course={course} />
 
       {requests.map(({ student, name }) => (
         <ActionForm key={`${student._id} ${name}`} className="panel destacado asignado" action={decideName}>

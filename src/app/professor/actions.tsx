@@ -4,6 +4,7 @@ import { requireCourse, requireProfessor } from '@/access';
 import { attempt, field, fields, flash, issueSelected, onLedger, record, type ActionState } from '@/actions';
 import { container } from '@/container';
 import { AppError } from '@/errors';
+import { sameLearning, stamp } from '@/learning';
 import { Certificate, Course, Enrollment, Invitation, Student } from '@/models';
 import { resolveRequest } from '@/services/names';
 import { tasksDone } from '@/services/moodle';
@@ -36,8 +37,10 @@ export async function createCourse(_: ActionState, form: FormData) {
     const asked = field(form, 'school');
     const membership = memberships.find(({ school }) => String(school._id) === asked);
     if (!membership) throw new AppError(403, 'No perteneces a esa escuela.');
+    const details = courseDetails(form);
     const course = await Course.create({
-      ...courseDetails(form),
+      ...details,
+      ...(details.learning && { learningSentAt: new Date() }),
       tasks: taskCount(form.get('tasks')),
       schoolId: membership.school._id,
       degreeIds: chosenDegrees(form, membership.school),
@@ -63,7 +66,13 @@ export async function editCourse(_: ActionState, form: FormData) {
         throw new AppError(409, 'Debe haber más de {count} tareas: es lo que lleva ya un alumno.', { count: top.completedTasks });
       }
     }
-    await Course.updateOne({ _id: course._id }, { $set: { ...changes, tasks }, ...(!changes.learning && { $unset: { learning: 1 } }) });
+    // Los datos académicos nuevos vuelven a revisión. La versión aprobada sigue en uso, salvo que se quiten.
+    const resent = changes.learning && !sameLearning(changes.learning, course.learning);
+    await Course.updateOne({ _id: course._id }, {
+      $set: { ...changes, tasks, ...(resent && { learningSentAt: new Date() }) },
+      ...(resent && { $unset: { learningReturned: 1 } }),
+      ...(!changes.learning && { $unset: { learning: 1, learningSentAt: 1, learningReturned: 1, approved: 1 } }),
+    });
     await record(course._id, staffName, [{ action: 'edited' }]);
     await flash('Curso actualizado. Los certificados ya emitidos no cambian.');
     return `/professor/courses/${course._id}`;
@@ -107,6 +116,9 @@ export async function issueCertificates(_: ActionState, form: FormData) {
     const { course, staffName } = await courseOf(form);
     const selected = fields(form, 'student');
     if (!selected.length) throw new AppError(400, 'Marca al menos un alumno.');
+    if (form.has('approvedAt') && field(form, 'approvedAt') !== stamp(course.approved?.at)) {
+      throw new AppError(409, 'La escuela ha aprobado otros datos académicos mientras revisabas. Vuelve a abrir esta página.');
+    }
     const chosen = new Map((await classOf(course._id)).filter(({ student }) => selected.includes(student._id))
       .map((item) => [item.student._id, item]));
     const entries = await issueSelected(form, [...chosen.values()].map(({ student }) => student), async (student) => {

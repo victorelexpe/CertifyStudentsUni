@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { requireManager } from '@/access';
 import { Table } from '@/components/Table';
 import { getTexts } from '@/i18n/server';
+import { reviewOf } from '@/learning';
 import { Certificate, Course, Enrollment } from '@/models';
 import { withSchools } from '@/services/staff';
 
@@ -24,6 +25,7 @@ export default async function SchoolCourses({ params, searchParams }: PageProps<
   ]);
   const degree = school.degrees.find(({ _id }) => String(_id) === asked);
   const shown = courses.filter(({ degrees }) => !degree || degrees.some(({ _id }) => _id.equals(degree._id)));
+  const toReview = new Set(courses.filter((course) => reviewOf(course) === 'pending').map(({ _id }) => _id));
   const base = `/school/${school._id}`;
   return (
     <section className="panel clase">
@@ -31,6 +33,7 @@ export default async function SchoolCourses({ params, searchParams }: PageProps<
         <p>
           <b>{plural(courses.length, 'curso', 'cursos')}</b>{' '}
           {plural(new Set(enrollments.map(({ studentId }) => studentId)).size, 'alumno', 'alumnos')}, {plural(inForce.length, 'certificado en vigor', 'certificados en vigor')}
+          {toReview.size > 0 && <>. {t('Datos académicos por aprobar: {count}', { count: toReview.size })}</>}
         </p>
         {school.degrees.length > 0 && (
           <Form className="filtro" action={base}>
@@ -49,6 +52,7 @@ export default async function SchoolCourses({ params, searchParams }: PageProps<
               <th scope="row">
                 <Link href={`${base}/courses/${_id}`}>{name}</Link>
                 {degrees.map((item) => <span key={String(item._id)}>{item.name}</span>)}
+                {toReview.has(_id) && <span><b className="estado">{t('Datos por aprobar')}</b></span>}
               </th>
               <td>{professorName}</td>
               <td>{plural(enrollments.filter(({ courseId }) => courseId.equals(_id)).length, 'alumno', 'alumnos')}</td>

@@ -19,8 +19,12 @@ const ACTIONS: Record<Action, string> = {
   proposed: 'Propuesto al rectorado',
   approved: 'Aprobado por el rectorado',
   rejected: 'Rechazado por el rectorado',
+  detailsApproved: 'Datos académicos aprobados',
+  detailsReturned: 'Datos académicos devueltos',
 };
-const NO_STUDENT: Action[] = ['created', 'edited', 'assigned', 'imported', 'synced', 'programCreated', 'programEdited'];
+const NO_STUDENT: Action[] = [
+  'created', 'edited', 'assigned', 'imported', 'synced', 'programCreated', 'programEdited', 'detailsApproved', 'detailsReturned',
+];
 
 /** Página pedida, dentro de límites razonables. */
 export const pageOf = (value: unknown) => Math.max(1, Math.min(10_000, Number.parseInt(String(value), 10) || 1));

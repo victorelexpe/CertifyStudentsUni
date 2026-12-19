@@ -5,7 +5,7 @@ import type {
   Approver, Certificate as CertificateDoc, Course, Enrollment, Ledger, Part, Program, School, Student,
 } from '../types.ts';
 import { AppError, isDuplicate, messageOf } from '../errors.ts';
-import { totalOf } from '../learning.ts';
+import { totalOf, valuesOf } from '../learning.ts';
 
 export type Result = 'valid' | 'affected' | 'proposed' | 'rejected' | 'unapproved' | 'revoked' | 'altered' | 'pending'
   | 'not-found' | 'unavailable';
@@ -17,7 +17,7 @@ export interface Verification {
   currentHash?: string;
 }
 type Hashed = Pick<CertificateDoc, '_id' | 'studentName' | 'courseName' | 'courseDescription' | 'completedTasks'
-  | 'professorName' | 'issuer' | 'salt' | 'school' | 'learning'> & { issuedAt: Date | string; parts?: Part[] };
+  | 'professorName' | 'issuer' | 'salt' | 'school' | 'learning' | 'learningApprovedAt'> & { issuedAt: Date | string; parts?: Part[] };
 type Details = Omit<Hashed, '_id' | 'studentName' | 'issuer' | 'issuedAt' | 'salt'> & { proposedBy?: string };
 
 /**
@@ -25,20 +25,20 @@ type Details = Omit<Hashed, '_id' | 'studentName' | 'issuer' | 'issuedAt' | 'sal
  * La sal aleatoria impide averiguar los datos personales probando nombres contra la huella.
  * La versión 2 añade la escuela y la 3, los cursos de un programa con sus propias huellas.
  * La 4 añade los datos académicos a un certificado de curso o de programa.
+ * La 5 añade cuándo aprobó la escuela esos datos.
  * Los certificados anteriores conservan la suya de siempre.
  */
 export function hashCertificate(c: Hashed) {
   const parts = (c.parts || []).map(({ certificateId, courseName, hash }) => [certificateId, courseName, hash]);
-  const { learning } = c;
-  const version = learning ? 4 : parts.length ? 3 : c.school ? 2 : 1;
+  const { learning, learningApprovedAt } = c;
+  const version = learning ? (learningApprovedAt ? 5 : 4) : parts.length ? 3 : c.school ? 2 : 1;
   return createHash('sha256').update(JSON.stringify([
     `certificado-v${version}`, c._id, c.studentName, c.courseName, c.courseDescription,
     c.completedTasks, c.professorName, c.issuer, new Date(c.issuedAt).toISOString(), c.salt,
     ...(version > 1 ? [c.school ?? null] : []),
     ...(version > 2 ? [parts] : []),
-    ...(learning ? [[
-      learning.hours, learning.ects ?? null, learning.level ?? null, learning.mode ?? null, learning.assessment ?? null, learning.outcomes,
-    ]] : []),
+    ...(learning ? [valuesOf(learning)] : []),
+    ...(version > 4 ? [new Date(learningApprovedAt!).toISOString()] : []),
   ])).digest('hex');
 }
 
@@ -106,7 +106,7 @@ export function createCertificateService({ ledger, credentials, issuerName }: {
       completedTasks: enrollment.completedTasks,
       professorName: course.professorName,
       ...(course.school && { school: course.school.name }),
-      ...(course.learning && { learning: course.learning }),
+      ...(course.approved && { learning: course.approved.learning, learningApprovedAt: course.approved.at }),
     });
   }
 

@@ -24,7 +24,7 @@ export async function sheetOf(data: DiplomaData): Promise<Omit<SheetProps, 'name
     description: data.courseDescription,
     school: data.school,
     courses: data.parts?.map(({ courseName }) => courseName).join(' · '),
-    facts: learning && factsOf(learning, texts),
+    facts: learning && factsOf(learning, texts, data.learningApprovedAt),
     outcomes: learning?.outcomes.length ? `${t('Resultados de aprendizaje')}: ${learning.outcomes.join(' · ')}` : undefined,
     hash: data.hash,
     revoked: data.status === 'revoked',

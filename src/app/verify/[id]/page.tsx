@@ -3,11 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Banner } from '@/components/Banner';
 import { Diploma } from '@/components/Diploma';
+import { LearningRows } from '@/components/Learning';
 import { Sol } from '@/components/Sheet';
 import { VerifyForm } from '@/components/VerifyForm';
 import { container } from '@/container';
 import { getTexts } from '@/i18n/server';
-import { MODES } from '@/learning';
 import type { Result, Verification } from '@/services/certificates';
 
 const RESULTS: Record<Exclude<Result, 'not-found'>, { tone: string; heading: string; detail: string }> = {
@@ -59,8 +59,8 @@ export default async function Verified({ params }: PageProps<'/verify/[id]'>) {
 }
 
 async function Data({ certificate }: { certificate: NonNullable<Verification['certificate']> }) {
-  const { t, plural, number, date } = await getTexts();
-  const { learning, parts, approvedAt, revokedAt, ledgerTx, approvalTx } = certificate;
+  const { t, date } = await getTexts();
+  const { learning, learningApprovedAt, parts, approvedAt, revokedAt, ledgerTx, approvalTx } = certificate;
   const program = parts.length > 0;
   return (
     <div className="panel datos">
@@ -88,17 +88,11 @@ async function Data({ certificate }: { certificate: NonNullable<Verification['ce
         ) : <div><dt>{t('Tareas completadas')}</dt><dd>{certificate.completedTasks}</dd></div>}
         {learning && (
           <>
-            <div>
-              <dt>{t('Carga de trabajo')}</dt>
-              <dd>{plural(learning.hours, 'hora', 'horas')}{learning.ects && ` (${number(learning.ects)} ECTS)`}</dd>
-            </div>
-            {learning.level && <div><dt>{t('Nivel')}</dt><dd>{t('{level} del Marco Europeo de Cualificaciones', { level: learning.level })}</dd></div>}
-            {learning.mode && <div><dt>{t('Modalidad')}</dt><dd>{t(MODES[learning.mode].label)}</dd></div>}
-            {learning.assessment && <div><dt>{t('Evaluación')}</dt><dd>{learning.assessment}</dd></div>}
-            {learning.outcomes.length > 0 && (
+            <LearningRows learning={learning} />
+            {!program && (
               <div>
-                <dt>{t('Resultados de aprendizaje')}</dt>
-                <dd><ul className="puntos">{learning.outcomes.map((outcome) => <li key={outcome}>{outcome}</li>)}</ul></dd>
+                <dt>{t('Datos académicos')}</dt>
+                <dd>{learningApprovedAt ? t('Aprobados por la escuela el {date}', { date: date(learningApprovedAt) }) : t('Los declara el profesor, sin revisión de la escuela')}</dd>
               </div>
             )}
           </>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Certificate, Course, Enrollment, Program, School, Student } from '../src/models/index.ts';
 import { hashCertificate } from '../src/services/certificates.ts';
-import { accepted, context, courseForm, courseWithStudent, login, refused, verifyPage } from './helpers.ts';
+import { accepted, context, courseForm, courseWithStudent, denied, login, refused, verifyPage } from './helpers.ts';
 
 const academic = {
   hours: 75, ects: '3', level: 6, mode: 'blended', assessment: 'Prácticas y examen', outcomes: 'Diseñar una red\r\n\r\n  Configurar un cortafuegos ',
@@ -16,7 +16,10 @@ const payload = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base
 async function academicCourse() {
   const setup = await courseWithStudent(1);
   accepted(await setup.professor.submit(`${setup.base}/edit`, 'Guardar cambios', academic), setup.base);
-  return setup;
+  const manager = await login('demo-responsable');
+  const review = `/school/${context.first._id}/courses/${setup.courseId}`;
+  const approve = async () => accepted(await manager.submit(review, 'Aprobar datos'), review);
+  return { ...setup, manager, review, approve };
 }
 
 /* Datos académicos */
@@ -44,12 +47,13 @@ test('el curso exige los datos académicos completos, y coherentes con los créd
 });
 
 test('el certificado copia los datos académicos y la huella los protege', async () => {
-  const { professor, student, courseId, base, progress, issue } = await academicCourse();
+  const { professor, student, courseId, base, progress, issue, approve } = await academicCourse();
+  await approve();
   await progress(1);
   assert.match(await professor.page(`${base}/issue?student=demo-ana`), /75 horas · 3 ECTS · Nivel 6 EQF · Semipresencial/);
   accepted(await issue());
   accepted(await professor.call('editCourse', { courseId, ...courseForm({ ...academic, hours: 90, tasks: undefined }) }));
-  const { _id, learning } = (await Certificate.findOne().lean())!;
+  const { _id, learning, learningApprovedAt } = (await Certificate.findOne().lean())!;
   assert.deepEqual(learning, LEARNING); // editar el curso no cambia lo emitido
   const page = await verifyPage(_id);
   for (const text of ['Certificado auténtico', '75 horas (3 ECTS)', '6 del Marco Europeo', 'Prácticas y examen', 'Configurar un cortafuegos']) {
@@ -59,38 +63,44 @@ test('el certificado copia los datos académicos y la huella los protege', async
   for (const change of [
     { 'learning.hours': 300 }, { 'learning.ects': 12 }, { 'learning.level': 8 }, { 'learning.mode': 'online' },
     { 'learning.assessment': 'Otra' }, { 'learning.outcomes': ['Todo'] },
+    { learningApprovedAt: new Date(0) },
   ]) {
     await Certificate.updateOne({ _id }, { $set: change });
     assert.match(await verifyPage(_id), /Certificado no fiable/, JSON.stringify(change));
-    await Certificate.updateOne({ _id }, { $set: { learning } });
+    await Certificate.updateOne({ _id }, { $set: { learning, learningApprovedAt } });
   }
-  await Certificate.updateOne({ _id }, { $unset: { learning: 1 } });
+  await Certificate.updateOne({ _id }, { $unset: { learningApprovedAt: 1 } });
+  assert.match(await verifyPage(_id), /Certificado no fiable/);
+  await Certificate.updateOne({ _id }, { $set: { learningApprovedAt }, $unset: { learning: 1 } });
   assert.match(await verifyPage(_id), /Certificado no fiable/);
 });
 
 test('las credenciales llevan los datos académicos con los vocabularios europeos', async () => {
-  const { professor, student, certify } = await academicCourse();
+  const { professor, student, certify, approve } = await academicCourse();
+  await approve();
   const { _id } = await certify();
   const { credentialSubject } = payload((await student.get(`/certificates/${_id}/credential`).expect(200)).text);
   assert.equal(credentialSubject.creditsEarned, 3);
   assert.equal(credentialSubject.achievement.creditsAvailable, 3);
   assert.equal(credentialSubject.achievement.alignment[0].targetUrl, 'http://data.europa.eu/snb/eqf/6');
-  assert.match(credentialSubject.achievement.criteria.narrative, /75 horas[\s\S]*Diseñar una red; Configurar un cortafuegos/);
+  assert.match(credentialSubject.achievement.criteria.narrative, /75 horas[\s\S]*Diseñar una red; Configurar un cortafuegos\. Datos académicos aprobados por Escuela A el /);
   const { credential } = (await professor.get(`/certificates/${_id}/europass`).expect(200)).body;
-  const { specifiedBy, creditReceived } = credential.credentialSubject.hasClaim;
+  const { specifiedBy, creditReceived, additionalNote } = credential.credentialSubject.hasClaim;
+  assert.match(additionalNote.noteLiteral.es, /aprobados por Escuela A/);
   assert.equal(creditReceived.point, '3');
   assert.deepEqual([specifiedBy.type, specifiedBy.volumeOfLearning, specifiedBy.learningOutcome.length], ['Qualification', 'PT75H', 2]);
 });
 
-test('un programa suma horas y créditos, solo si todos sus cursos los tienen', async () => {
+test('un programa suma horas y créditos, solo si la escuela los aprobó en todos sus cursos', async () => {
   const manager = await login('demo-responsable');
   const school = (await School.findById(context.first._id).lean())!;
   await Student.create({ _id: 'demo-ana', username: 'ana', email: 'ana.garcia@example.com', displayName: 'Ana García', nameConfirmed: true });
   const professor = await login('demo-profesora');
-  const run = async (second?: object) => {
+  const run = async (second?: object, approved = true) => {
     const courses = await Course.create([LEARNING, second].map((learning, index) => ({
       name: `Curso ${index}`, description: 'x', website: 'https://example.com', tasks: 1, schoolId: school._id,
       professorId: 'demo-profesora', professorName: 'Carmen Ruiz', learning,
+      ...(learning && (approved || !index) && { approved: { learning, by: 'Elena Vega', at: new Date() } }),
     })) as never[], { ordered: true });
     for (const { _id: courseId } of courses) {
       await Enrollment.create({ studentId: 'demo-ana', courseId, completedTasks: 1 });
@@ -109,6 +119,7 @@ test('un programa suma horas y créditos, solo si todos sus cursos los tienen', 
   assert.equal(both.status, 'proposed');
   assert.deepEqual((await run({ ...LEARNING, ects: undefined })).learning, { hours: 150, outcomes: [] });
   assert.equal((await run()).learning, undefined);
+  assert.equal((await run(LEARNING, false)).learning, undefined);
 });
 
 test('los certificados anteriores conservan su huella', () => {
@@ -122,6 +133,91 @@ test('los certificados anteriores conservan su huella', () => {
   assert.equal(hashCertificate({ ...old, school: 'E' }), sha(['certificado-v2', ...common, 'E']));
   const parts = [{ certificateId: 'a', courseName: 'b', hash: 'c' }];
   assert.equal(hashCertificate({ ...old, school: 'E', parts }), sha(['certificado-v3', ...common, 'E', [['a', 'b', 'c']]]));
+  const learning = { hours: 25, outcomes: ['o'] };
+  const facts = [25, null, null, null, null, ['o']];
+  assert.equal(hashCertificate({ ...old, school: 'E', learning }), sha(['certificado-v4', ...common, 'E', [], facts]));
+  assert.equal(hashCertificate({ ...old, school: 'E', learning, learningApprovedAt: new Date(0) }),
+    sha(['certificado-v5', ...common, 'E', [], facts, '1970-01-01T00:00:00.000Z']));
+});
+
+/* Aprobación de la escuela */
+
+test('sin aprobar, el certificado sale sin los datos académicos', async () => {
+  const { professor, manager, base, review, progress, certify } = await academicCourse();
+  assert.match(await professor.page(base), /pendientes de aprobar[\s\S]*saldrán sin estos datos/);
+  assert.match(await manager.page(`/school/${context.first._id}`), /Datos por aprobar/);
+  assert.match(await manager.page(review), /Datos académicos por aprobar[\s\S]*75 horas/);
+  await progress(1);
+  const preview = await professor.page(`${base}/issue?student=demo-ana`);
+  assert.match(preview, /saldrán sin estos datos/);
+  assert.doesNotMatch(preview, /75 horas/);
+  const { _id, learning, learningApprovedAt } = await certify();
+  assert.deepEqual([learning, learningApprovedAt], [undefined, undefined]);
+  assert.doesNotMatch(await verifyPage(_id), /Carga de trabajo/);
+});
+
+test('la escuela devuelve los datos con un motivo y el profesor los corrige', async () => {
+  const { professor, manager, base, review, courseId } = await academicCourse();
+  refused(await manager.submit(review, 'Devolver datos', { reason: ' ' }), /Motivo/);
+  accepted(await manager.submit(review, 'Devolver datos', { reason: 'Faltan las prácticas' }), review);
+  assert.match(await professor.page(base), /ha devuelto[\s\S]*Faltan las prácticas/);
+  assert.match(await professor.page(`${base}/edit`), /Faltan las prácticas/);
+  assert.match(await professor.page('/professor'), /Datos académicos devueltos/);
+  // Guardar sin cambiar los datos no los vuelve a enviar.
+  accepted(await professor.submit(`${base}/edit`, 'Guardar cambios', { name: 'Redes 2' }));
+  assert.ok((await Course.findById(courseId).lean())!.learningReturned);
+  accepted(await professor.submit(`${base}/edit`, 'Guardar cambios', { hours: 80 }));
+  assert.doesNotMatch(await professor.page(base), /Faltan las prácticas/);
+  accepted(await manager.submit(review, 'Aprobar datos'), review);
+  assert.match(await professor.page(base), /aprobados por la escuela el/);
+  const log = await professor.page(`${base}/activity`);
+  assert.match(log, /Datos académicos aprobados[\s\S]*Datos académicos devueltos/);
+  refused(await manager.call('decideLearning', { schoolId: String(context.first._id), courseId, decision: 'approve' }), /No hay datos/);
+});
+
+test('los cambios vuelven a revisión y mientras tanto vale la última versión aprobada', async () => {
+  const { professor, manager, base, review, courseId, approve, certify } = await academicCourse();
+  await approve();
+  const { approved } = (await Course.findById(courseId).lean())!;
+  accepted(await professor.submit(`${base}/edit`, 'Guardar cambios', { hours: 90 }));
+  assert.match(await professor.page(base), /llevarán los datos aprobados el/);
+  assert.match(await manager.page(review), /90 horas[\s\S]*Datos académicos aprobados[\s\S]*75 horas/);
+  const { _id, learning, learningApprovedAt } = await certify();
+  assert.deepEqual([learning!.hours, learningApprovedAt], [75, approved!.at]);
+  assert.match(await verifyPage(_id), /Aprobados por la escuela el/);
+  // Volver a lo aprobado no necesita otra revisión; quitar los datos retira también los aprobados.
+  accepted(await professor.submit(`${base}/edit`, 'Guardar cambios', { hours: 75 }));
+  assert.doesNotMatch(await professor.page(base), /pendientes de aprobar/);
+  accepted(await professor.call('editCourse', { courseId, ...courseForm({ tasks: 1 }) }));
+  assert.equal((await Course.findById(courseId).lean())!.approved, undefined);
+  assert.match(await verifyPage(_id), /Certificado auténtico[\s\S]*75 horas/);
+});
+
+test('solo se aprueba lo que se ha leído, y solo lo hace otro responsable', async () => {
+  const { professor, student, manager, base, courseId, progress } = await academicCourse();
+  const schoolId = String(context.first._id);
+  const sentAt = (await Course.findById(courseId).lean())!.learningSentAt!.toISOString();
+  const decision = { schoolId, courseId, sentAt, decision: 'approve' };
+  for (const person of [professor, student, await login('demo-rectorado')]) denied(await person.call('decideLearning', decision));
+  denied(await manager.call('decideLearning', { ...decision, schoolId: String(context.second._id) }));
+
+  accepted(await professor.submit(`${base}/edit`, 'Guardar cambios', { hours: 85 }));
+  refused(await manager.call('decideLearning', decision), /ha cambiado los datos/);
+  assert.equal((await Course.findById(courseId).lean())!.approved, undefined);
+
+  await Course.updateOne({ _id: courseId }, { professorId: 'demo-responsable' });
+  const page = await manager.page(`/school/${schoolId}/courses/${courseId}`);
+  assert.doesNotMatch(page, /Aprobar datos/);
+  const current = (await Course.findById(courseId).lean())!.learningSentAt!.toISOString();
+  refused(await manager.call('decideLearning', { ...decision, sentAt: current }), /curso que impartes/);
+
+  // Un curso de antes de esta revisión no guardaba cuándo se enviaron los datos.
+  await Course.updateOne({ _id: courseId }, { $set: { professorId: 'demo-profesora' }, $unset: { learningSentAt: 1 } });
+  await progress(1);
+  const issue = { courseId, student: 'demo-ana', 'name_demo-ana': 'Ana García', approvedAt: '' };
+  accepted(await manager.call('decideLearning', { ...decision, sentAt: '' }));
+  refused(await professor.call('issueCertificates', issue), /ha aprobado otros datos/);
+  assert.equal(await Certificate.countDocuments(), 0);
 });
 
 /* Conservar los certificados al borrar la cuenta */

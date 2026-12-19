@@ -6,6 +6,7 @@ import { CredentialStatus } from '../models/index.ts';
 import type { Config } from '../config.ts';
 import type { Certificate, Learning } from '../types.ts';
 import { isDuplicate } from '../errors.ts';
+import { textsFor } from '../i18n/index.ts';
 import { MODES } from '../learning.ts';
 
 interface Signable {
@@ -17,7 +18,10 @@ const base64url = (value: string) => Buffer.from(value).toString('base64url');
 const seconds = (date: Date | string | number) => Math.floor(new Date(date).getTime() / 1000);
 /** Identificador estable de una escuela a partir de su nombre, que es lo que queda en el certificado. */
 const schoolId = (name: string) => `urn:certificados:escuela:${createHash('sha256').update(name).digest('hex').slice(0, 32)}`;
-const criteria = ({ parts, completedTasks, professorName, learning }: Certificate) => [
+const approval = ({ school, learningApprovedAt }: Certificate) => learningApprovedAt
+  && `Datos académicos aprobados por ${school} el ${textsFor('es').date(learningApprovedAt)}.`;
+const criteria = (certificate: Certificate) => [certificateCriteria(certificate), approval(certificate)].filter(Boolean).join(' ');
+const certificateCriteria = ({ parts, completedTasks, professorName, learning }: Certificate) => [
   parts?.length
     ? `Completar los cursos: ${parts.map(({ courseName }) => courseName).join('; ')}.`
     : `Completar las ${completedTasks} tareas del curso, impartido por ${professorName}.`,
@@ -337,6 +341,9 @@ function europass(certificate: Certificate, config: Config) {
           title: es(certificate.courseName),
           description: es(certificate.courseDescription),
           ...(certificate.learning && specification(certificate, certificate.learning)),
+          ...(certificate.learningApprovedAt && {
+            additionalNote: { id: uid('note:1'), type: 'Note', noteLiteral: es(approval(certificate)!) },
+          }),
           awardedBy: {
             id: uid('awardingProcess:1'),
             type: 'AwardingProcess',

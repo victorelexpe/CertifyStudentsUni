@@ -2,13 +2,16 @@ import Link from 'next/link';
 import { requireSchoolCourse } from '@/access';
 import { ActionForm } from '@/components/ActionForm';
 import { CertificateLinks, Hidden } from '@/components/Certificate';
+import { LearningRows } from '@/components/Learning';
 import { Table } from '@/components/Table';
 import { getTexts } from '@/i18n/server';
+import { reviewOf, stamp } from '@/learning';
 import { Certificate, Staff } from '@/models';
 import { classOf } from '@/services/roster';
 import { withSchools } from '@/services/staff';
-import { assignProfessor } from '../../../actions';
+import { assignProfessor, decideLearning } from '../../../actions';
 import { NewTab } from '@/components/NewTab';
+import type { Course } from '@/types';
 
 export async function generateMetadata({ params }: PageProps<'/school/[school]/courses/[id]'>) {
   const { school, id } = await params;
@@ -18,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<'/school/[school]/c
 /** Un curso visto por la escuela: puede cambiar quién lo imparte, pero no el progreso ni los certificados. */
 export default async function SchoolCourse({ params }: PageProps<'/school/[school]/courses/[id]'>) {
   const { school: schoolId, id } = await params;
-  const { course } = await requireSchoolCourse(schoolId, id);
+  const { course, user } = await requireSchoolCourse(schoolId, id);
   const { t, plural } = await getTexts();
   const [[{ degrees }], rows, active, staff] = await Promise.all([
     withSchools([course]),
@@ -53,6 +56,8 @@ export default async function SchoolCourse({ params }: PageProps<'/school/[schoo
         )}
       </div>
 
+      <Review schoolId={schoolId} course={course} own={course.professorId === user.id} />
+
       {rows.length > 0 ? (
         <section className="panel clase">
           <div className="barra">
@@ -76,6 +81,53 @@ export default async function SchoolCourse({ params }: PageProps<'/school/[schoo
           </Table>
         </section>
       ) : <div className="panel vacio"><p>{t('Todavía no hay alumnos matriculados.')}</p></div>}
+    </div>
+  );
+}
+
+/** Datos académicos del curso: los que hay que revisar y, al lado, los que están en uso. */
+async function Review({ schoolId, course, own }: { schoolId: string; course: Course; own: boolean }) {
+  const { t, date } = await getTexts();
+  const state = reviewOf(course);
+  const { learning, approved, learningReturned, learningSentAt } = course;
+  if (!learning) return null;
+  const inUse = approved && (
+    <div className="panel datos">
+      <h2>{t('Datos académicos aprobados')}</h2>
+      <p className="nota">{t('Por {name}, el {date}', { name: approved.by, date: date(approved.at) })}</p>
+      <dl><LearningRows learning={approved.learning} /></dl>
+    </div>
+  );
+  if (state === 'approved') return inUse;
+  const hidden = { schoolId, courseId: String(course._id), sentAt: stamp(learningSentAt) };
+  return (
+    <div className={approved ? 'revision doble' : 'revision'}>
+      <div className="panel datos destacado">
+        <h2>{state === 'returned' ? t('Datos académicos devueltos') : t('Datos académicos por aprobar')}</h2>
+        {learningReturned && <p className="nota">{t('Motivo: {reason}', { reason: learningReturned })}</p>}
+        <dl><LearningRows learning={learning} /></dl>
+        {own ? <p className="alerta">{t('No puedes revisar los datos de un curso que impartes: debe hacerlo otro responsable.')}</p> : (
+          <>
+            <ActionForm className="decision" action={decideLearning}>
+              <Hidden values={{ ...hidden, decision: 'approve' }} />
+              <p className="nota">{t('Saldrán en los certificados que se emitan desde ahora, con la fecha de aprobación. Los ya emitidos no cambian.')}</p>
+              <button className="boton">{t('Aprobar datos')}</button>
+            </ActionForm>
+            {state === 'pending' && (
+              <details className="peligro">
+                <summary>{t('Devolver al profesor')}</summary>
+                <ActionForm action={decideLearning}>
+                  <Hidden values={{ ...hidden, decision: 'return' }} />
+                  <label htmlFor="reason">{t('Motivo (lo verá el profesor)')}</label>
+                  <input id="reason" name="reason" maxLength={200} required />
+                  <button className="boton rojo">{t('Devolver datos')}</button>
+                </ActionForm>
+              </details>
+            )}
+          </>
+        )}
+      </div>
+      {inUse}
     </div>
   );
 }

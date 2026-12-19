@@ -61,7 +61,7 @@ export default async function Shared({ params }: PageProps<'/share/[token]'>) {
                 {certificate && <b>{certificate.courseName}</b>}
                 {t(STATES[result] ?? (result === 'unavailable' ? 'No se ha podido comprobar' : 'Este certificado no es fiable: no se muestran sus datos'))}
               </p>
-              {certificate?.learning && <p className="nota">{factsOf(certificate.learning, texts)}</p>}
+              {certificate?.learning && <p className="nota">{factsOf(certificate.learning, texts, certificate.learningApprovedAt)}</p>}
               <Outcomes learning={certificate?.learning} />
             </article>
           ))}

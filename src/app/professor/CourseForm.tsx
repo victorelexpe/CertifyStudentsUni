@@ -1,7 +1,7 @@
 import { ActionForm } from '@/components/ActionForm';
 import { Hidden } from '@/components/Certificate';
 import { getTexts } from '@/i18n/server';
-import { LEVELS, MODES } from '@/learning';
+import { LEVELS, MODES, reviewOf } from '@/learning';
 import type { CourseWithSchool } from '@/services/staff';
 import type { School } from '@/types';
 import { createCourse, editCourse } from './actions';
@@ -34,7 +34,8 @@ export async function CourseForm({ course, school, tasksLocked }: { course?: Cou
       )}
       <fieldset className="opciones academicos">
         <legend>{t('Datos académicos')}</legend>
-        <p className="nota">{t('Opcionales. Son los que la UE pide a las microcredenciales: ayudan a que otra universidad o una empresa valore el certificado. Si rellenas uno, hacen falta todos menos los créditos.')}</p>
+        <p className="nota">{t('Opcionales. Son los que la UE pide a las microcredenciales: ayudan a que otra universidad o una empresa valore el certificado. Si rellenas uno, hacen falta todos menos los créditos.')} {t('Saldrán en los certificados cuando la escuela los apruebe.')}</p>
+        {course && reviewOf(course) === 'returned' && <p className="alerta">{t('La escuela los ha devuelto. Motivo: {reason}', { reason: course.learningReturned! })}</p>}
         <div className="pareja">
           <div>
             <label htmlFor="hours">{t('Horas de trabajo')}</label>

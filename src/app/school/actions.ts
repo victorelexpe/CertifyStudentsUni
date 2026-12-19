@@ -6,6 +6,7 @@ import { container } from '@/container';
 import { AppError } from '@/errors';
 import { Activity, Certificate, Course, Program, School, Staff, Student } from '@/models';
 import { candidatesOf } from '@/services/programs';
+import { reviewOf, stamp } from '@/learning';
 import type { School as SchoolDoc } from '@/types';
 import { email, personName, text } from '@/validation';
 
@@ -20,6 +21,32 @@ export async function assignProfessor(_: ActionState, form: FormData) {
     await Course.updateOne({ _id: course._id }, { professorId: next.userId, professorName: next.name });
     await record(course._id, managerName, [{ action: 'assigned' }]);
     await flash('Ahora el curso lo imparte {name}. Los certificados ya emitidos no cambian.', { name: next.name });
+    return `/school/${school._id}/courses/${course._id}`;
+  });
+}
+
+/** Aprueba o devuelve los datos académicos que ha propuesto el profesor, justo los que se han leído. */
+export async function decideLearning(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { user, school, course, managerName } = await requireSchoolCourse(field(form, 'schoolId'), field(form, 'courseId'));
+    const accept = field(form, 'decision') === 'approve';
+    const state = reviewOf(course);
+    if (course.professorId === user.id) {
+      throw new AppError(403, 'No puedes revisar los datos de un curso que impartes: debe hacerlo otro responsable.');
+    }
+    if (state === 'none' || state === 'approved') throw new AppError(409, 'No hay datos académicos por revisar.');
+    const reason = accept ? '' : text(form.get('reason'), 'Motivo', 200);
+    const changed = new AppError(409, 'El profesor ha cambiado los datos mientras los revisabas. Vuelve a abrir esta página.');
+    if (field(form, 'sentAt') !== stamp(course.learningSentAt)) throw changed;
+    const { matchedCount } = await Course.updateOne(
+      { _id: course._id, professorId: course.professorId, learningSentAt: course.learningSentAt ?? { $exists: false } },
+      accept
+        ? { $set: { approved: { learning: course.learning!, by: managerName, at: new Date() } }, $unset: { learningReturned: 1 } }
+        : { $set: { learningReturned: reason } },
+    );
+    if (!matchedCount) throw changed;
+    await record(course._id, managerName, [{ action: accept ? 'detailsApproved' : 'detailsReturned' }]);
+    await flash(accept ? 'Datos académicos aprobados. Saldrán en los certificados que se emitan desde ahora.' : 'Datos académicos devueltos al profesor.');
     return `/school/${school._id}/courses/${course._id}`;
   });
 }

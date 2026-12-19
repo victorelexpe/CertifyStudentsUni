@@ -24,7 +24,9 @@ export interface Learning {
   hours: number; ects?: number; level?: number; mode?: Mode; assessment?: string; outcomes: string[];
 }
 export interface Course {
-  _id: Id; name: string; description: string; website?: string; tasks: number; learning?: Learning;
+  _id: Id; name: string; description: string; website?: string; tasks: number;
+  learning?: Learning; // los que propone el profesor; los certificados solo llevan los aprobados
+  learningSentAt?: Date; learningReturned?: string; approved?: { learning: Learning; by: string; at: Date };
   schoolId?: Id; degreeIds: Id[]; professorId: string; professorName: string;
   moodle?: { id: number; name: string; syncedAt: Date }; // curso de Moodle del que salen los alumnos y su avance
 }
@@ -40,7 +42,8 @@ export type CertificateStatus = 'pending' | 'proposed' | 'issued' | 'rejected' |
 /** Lo que se ve en el documento. Antes de emitirlo, como vista previa, aún no hay huella ni fecha. */
 export interface Diploma {
   studentName: string; courseName: string; courseDescription: string; professorName: string;
-  school?: string; parts?: { courseName: string }[]; issuedAt?: Date; hash?: string; status?: CertificateStatus; learning?: Learning;
+  school?: string; parts?: { courseName: string }[]; issuedAt?: Date; hash?: string; status?: CertificateStatus;
+  learning?: Learning; learningApprovedAt?: Date; // sin fecha, los declaró el profesor y la escuela no los revisó
 }
 export interface Certificate extends Diploma {
   _id: string; studentId: string; courseId: Id; completedTasks: number; parts: Part[];
@@ -50,7 +53,7 @@ export interface Certificate extends Diploma {
 }
 
 export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'synced' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked' | 'renamed'
-  | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected';
+  | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected' | 'detailsApproved' | 'detailsReturned';
 export interface Activity {
   _id: Id; courseId: Id; action: Action; professorName?: string; studentId?: string; certificateId?: string;
   from?: number; to?: number; at: Date;

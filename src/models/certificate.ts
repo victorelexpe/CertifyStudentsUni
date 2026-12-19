@@ -18,6 +18,7 @@ const schema = new Schema({
   // Solo en los programas: los certificados de curso que lo componen.
   parts: [{ _id: false, certificateId: String, courseName: String, hash: String }],
   learning, // en un programa, la suma de horas y créditos de sus cursos
+  learningApprovedAt: Date, // cuándo los aprobó la escuela
   issuer: { type: String, required: true },
   issuedAt: { type: Date, required: true },
   salt: { type: String, required: true },

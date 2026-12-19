@@ -329,6 +329,10 @@ td form { margin: 0; }
 .aprendizaje { margin-top: 10px; font-size: 15px; }
 .aprendizaje p { font-weight: 650; }
 .aprendizaje ul { margin: 4px 0 0; padding-left: 20px; }
+.revision.doble { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.revision.doble > .panel { margin-top: 24px; }
+.revision .decision .boton { margin-top: 12px; }
+th .estado { display: inline-block; margin-top: 6px; }
 .datos .puntos { padding-left: 18px; font-weight: 400; }
 .puntos li + li { margin-top: 6px; }
 
@@ -359,6 +363,7 @@ td form { margin: 0; }
 	.copiar { flex-direction: column; }
 	.pareja { grid-template-columns: 1fr; }
 	.comparacion { gap: 16px; }
+	.revision.doble { grid-template-columns: 1fr; gap: 0; }
 	.datos dl > div { grid-template-columns: 7.5em 1fr; }
 	.barra { padding: 16px 20px; }
 	thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* la leen los lectores de pantalla */
