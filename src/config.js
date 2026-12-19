@@ -26,7 +26,7 @@ function loadConfig(env = process.env) {
   if (authMode === 'keyrock') {
     required(env, ['KEYROCK_URL', 'KEYROCK_CLIENT_ID', 'KEYROCK_CLIENT_SECRET']);
   }
-  if (ledgerMode === 'fabric') required(env, ['FABRIC_CRYPTO_PATH']);
+  if (ledgerMode === 'fabric') required(env, ['FABRIC_CRYPTO_PATH', 'FABRIC_RECTORATE_CRYPTO_PATH']);
 
   const port = Number(env.PORT || 3001);
   const publicUrl = (env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
@@ -56,6 +56,14 @@ function loadConfig(env = process.env) {
       endpoint: env.FABRIC_PEER_ENDPOINT || 'localhost:7051',
       channel: env.FABRIC_CHANNEL || 'certificados',
       chaincode: env.FABRIC_CHAINCODE || 'certificados',
+      // Segunda organización: aprueba los certificados de programa.
+      rectorate: {
+        cryptoPath: env.FABRIC_RECTORATE_CRYPTO_PATH,
+        mspId: env.FABRIC_RECTORATE_MSP_ID || 'Org2MSP',
+        user: env.FABRIC_RECTORATE_USER || 'User1@org2.example.com',
+        peer: env.FABRIC_RECTORATE_PEER || 'peer0.org2.example.com',
+        endpoint: env.FABRIC_RECTORATE_PEER_ENDPOINT || 'localhost:9051',
+      },
     },
   };
 }

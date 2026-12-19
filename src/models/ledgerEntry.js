@@ -5,7 +5,8 @@ const { Schema, model } = require('mongoose');
 module.exports = model('LedgerEntry', new Schema({
   _id: String,
   hash: { type: String, required: true },
-  status: { type: String, enum: ['ISSUED', 'REVOKED'], default: 'ISSUED' },
+  status: { type: String, enum: ['PROPOSED', 'ISSUED', 'REJECTED', 'REVOKED'], default: 'ISSUED' },
   issuedAt: { type: Date, default: Date.now },
+  approvedAt: Date,
   revokedAt: Date,
 }));

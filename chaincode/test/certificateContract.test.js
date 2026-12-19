@@ -52,3 +52,40 @@ test('solo revoca la organización emisora, y una sola vez', async () => {
   assert.equal(JSON.parse(await contract.ReadCertificate(ctx(), ID)).status, 'REVOKED');
   await assert.rejects(contract.RevokeCertificate(ctx(), ID), /ya está revocado/);
 });
+
+test('doble firma: una organización propone y otra aprueba', async () => {
+  const { contract, ctx } = setup();
+  const read = async () => JSON.parse(await contract.ReadCertificate(ctx(), ID));
+  await contract.ProposeCertificate(ctx(), ID, HASH);
+  assert.equal((await read()).status, 'PROPOSED');
+  await assert.rejects(contract.IssueCertificate(ctx(), ID, HASH), /ya existe/);
+  await assert.rejects(contract.RevokeCertificate(ctx(), ID), /no está emitido/);
+  await assert.rejects(contract.ApproveCertificate(ctx(), ID, HASH), /distinta/);
+  await assert.rejects(contract.ApproveCertificate(ctx('Org2MSP'), ID, 'b'.repeat(64)), /huella/);
+  await contract.ApproveCertificate(ctx('Org2MSP'), ID, HASH);
+  const { status, issuerMsp, approverMsp } = await read();
+  assert.deepEqual([status, issuerMsp, approverMsp], ['ISSUED', 'Org1MSP', 'Org2MSP']);
+  await assert.rejects(contract.ApproveCertificate(ctx('Org2MSP'), ID, HASH), /pendiente/);
+  await assert.rejects(contract.RejectCertificate(ctx('Org2MSP'), ID), /pendiente/);
+  await contract.RevokeCertificate(ctx(), ID);
+  assert.equal((await read()).status, 'REVOKED');
+});
+
+test('una propuesta rechazada no se puede aprobar, emitir ni revocar', async () => {
+  const { contract, ctx } = setup();
+  await assert.rejects(contract.RejectCertificate(ctx('Org2MSP'), ID), /pendiente/);
+  await contract.ProposeCertificate(ctx(), ID, HASH);
+  await assert.rejects(contract.RejectCertificate(ctx(), ID), /distinta/);
+  await contract.RejectCertificate(ctx('Org2MSP'), ID);
+  assert.equal(JSON.parse(await contract.ReadCertificate(ctx(), ID)).status, 'REJECTED');
+  await assert.rejects(contract.ApproveCertificate(ctx('Org2MSP'), ID, HASH), /pendiente/);
+  await assert.rejects(contract.IssueCertificate(ctx(), ID, HASH), /ya existe/);
+  await assert.rejects(contract.RevokeCertificate(ctx(), ID), /no está emitido/);
+});
+
+test('un certificado emitido sin propuesta no lleva segunda firma', async () => {
+  const { contract, ctx } = setup();
+  await contract.IssueCertificate(ctx(), ID, HASH);
+  await assert.rejects(contract.ApproveCertificate(ctx('Org2MSP'), ID, HASH), /pendiente/);
+  assert.equal(JSON.parse(await contract.ReadCertificate(ctx(), ID)).approverMsp, undefined);
+});

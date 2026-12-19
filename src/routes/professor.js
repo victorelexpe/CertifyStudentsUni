@@ -6,7 +6,7 @@ const Certificate = require('../models/certificate');
 const Activity = require('../models/activity');
 const Invitation = require('../models/invitation');
 const { inSchool, teaches, withSchools } = require('../services/staff');
-const { issueSelected, revokeCertificate } = require('../services/issuing');
+const { issueSelected, onLedger } = require('../services/issuing');
 const { history } = require('../services/history');
 const { previewRoster, importRoster } = require('../services/roster');
 const { flash } = require('../flash');
@@ -253,7 +253,7 @@ function professorRoutes({ certificates, europass }) {
     const reason = text(req.body.reason, 'Motivo', 200);
     const certificate = await Certificate.findOne({ _id: req.params.id, courseId: req.course._id }).lean();
     if (!certificate) throw new AppError(404, 'El certificado no existe.');
-    await revokeCertificate(certificates, certificate, reason);
+    await onLedger(() => certificates.revoke(certificate, reason));
     await record(req, req.course._id, [{ action: 'revoked', studentId: certificate.studentId, certificateId: certificate._id }]);
     flash(req, 'Certificado de {name} revocado.', { name: certificate.studentName });
     res.redirect(`/professor/courses/${req.course._id}`);

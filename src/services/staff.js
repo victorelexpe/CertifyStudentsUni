@@ -1,12 +1,15 @@
 'use strict';
 const School = require('../models/school');
 const Staff = require('../models/staff');
+const Approver = require('../models/approver');
 const Course = require('../models/course');
 const Program = require('../models/program');
 
 /** Une las altas hechas por correo a la cuenta que entra por primera vez. */
 async function claimStaff({ id, email }) {
-  if (email) await Staff.updateMany({ email: email.toLowerCase(), userId: null }, { userId: id });
+  if (!email) return;
+  const unclaimed = { email: email.toLowerCase(), userId: null };
+  await Promise.all([Staff.updateMany(unclaimed, { userId: id }), Approver.updateMany(unclaimed, { userId: id })]);
 }
 
 /** Se consulta en cada petición: quitar a alguien de una escuela surte efecto al momento. */

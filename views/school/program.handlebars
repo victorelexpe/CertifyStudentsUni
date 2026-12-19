@@ -12,8 +12,8 @@
 		<form id="emitir" action="/school/{{school._id}}/programs/{{program._id}}/issue" method="get"></form>
 		<section class="panel clase">
 			<div class="barra">
-				<p><b>{{plural rows.length "alumno" "alumnos"}}</b> {{t "{ready} por emitir, {issued} con certificado" ready=ready issued=issued}}</p>
-				<div>{{#if ready}}<button class="boton" form="emitir">{{t "Revisar y emitir"}}</button>{{/if}}</div>
+				<p><b>{{plural rows.length "alumno" "alumnos"}}</b> {{t "{ready} por proponer, {issued} con certificado" ready=ready issued=issued}}</p>
+				<div>{{#if ready}}<button class="boton" form="emitir">{{t "Revisar y proponer"}}</button>{{/if}}</div>
 			</div>
 			<table>
 				<thead><tr><th scope="col">{{t "Alumno"}}</th><th scope="col">{{t "Cursos completados"}}</th><th scope="col">{{t "Certificado"}}</th></tr></thead>
@@ -38,8 +38,10 @@
 											</form>
 										</details>
 									</div>
+								{{else if proposed}}<span class="estado">{{t "Pendiente del rectorado"}}</span>
 								{{else if ready}}
-									<label class="marcar"><input type="checkbox" form="emitir" name="student" value="{{student._id}}" checked> {{#if pending}}{{t "Falta registrarlo"}}{{else}}{{t "Listo para emitir"}}{{/if}}</label>
+									{{#if rejected}}<p class="alerta">{{t "Rechazado por el rectorado. Motivo: {reason}" reason=rejected.revocationReason}}</p>{{/if}}
+									<label class="marcar"><input type="checkbox" form="emitir" name="student" value="{{student._id}}" checked> {{#if pending}}{{t "Falta registrarlo"}}{{else}}{{t "Listo para proponer"}}{{/if}}</label>
 								{{else}}<span class="nota">{{t "En curso"}}</span>{{/if}}
 							</td>
 						</tr>

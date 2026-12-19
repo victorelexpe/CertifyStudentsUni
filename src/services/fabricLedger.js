@@ -13,7 +13,8 @@ async function readOnlyFile(dir) {
 
 const deadline = (ms) => () => ({ deadline: Date.now() + ms });
 
-async function createFabricLedger(options) {
+/** Conexión con la identidad de una organización: cada una firma con su propia clave. */
+async function connectAs(options) {
   const org = path.resolve(options.cryptoPath);
   const msp = path.join(org, 'users', options.user, 'msp');
   const [tlsCert, certificate, key] = await Promise.all([
@@ -47,19 +48,39 @@ async function createFabricLedger(options) {
   }
 
   return {
+    submit,
+    contract,
+    close() {
+      gateway.close();
+      client.close();
+    },
+  };
+}
+
+/** La escuela propone, emite y revoca; el rectorado, que es otra organización, aprueba o rechaza. */
+async function createFabricLedger({ rectorate: rectorateOptions, ...options }) {
+  const [school, rectorate] = await Promise.all([
+    connectAs(options), connectAs({ ...options, ...rectorateOptions }),
+  ]);
+  return {
     kind: 'fabric',
-    issue: (id, digest) => submit('IssueCertificate', id, digest),
-    revoke: (id) => submit('RevokeCertificate', id),
+    issue: (id, digest) => school.submit('IssueCertificate', id, digest),
+    propose: (id, digest) => school.submit('ProposeCertificate', id, digest),
+    approve: (id, digest) => rectorate.submit('ApproveCertificate', id, digest),
+    reject: (id) => rectorate.submit('RejectCertificate', id),
+    revoke: (id) => school.submit('RevokeCertificate', id),
     async read(id) {
-      const bytes = await contract.evaluateTransaction('ReadCertificate', id);
+      const bytes = await school.contract.evaluateTransaction('ReadCertificate', id);
       if (!bytes.length) return null;
       const entry = JSON.parse(Buffer.from(bytes).toString('utf8'));
       // Otra organización del canal podría registrar certificados: solo valen los nuestros.
-      return entry.issuerMsp === options.mspId ? entry : null;
+      if (entry.issuerMsp !== options.mspId) return null;
+      const approved = entry.approverMsp === rectorateOptions.mspId && entry.status !== 'REJECTED';
+      return { ...entry, approvedAt: approved ? new Date(entry.issuedAt) : undefined };
     },
     async close() {
-      gateway.close();
-      client.close();
+      school.close();
+      rectorate.close();
     },
   };
 }

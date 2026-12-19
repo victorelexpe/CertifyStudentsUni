@@ -6,12 +6,12 @@ const Student = require('../models/student');
 const Certificate = require('../models/certificate');
 const Activity = require('../models/activity');
 const { progressOf, coursesIn } = require('../services/programs');
-const { issueSelected, revokeCertificate } = require('../services/issuing');
+const { issueSelected, onLedger } = require('../services/issuing');
 const { flash } = require('../flash');
 const { AppError } = require('../errors');
 const { text } = require('../validation');
 
-/** Programas de una escuela. Los crea y los certifica su responsable. */
+/** Programas de una escuela. Los crea su responsable, que propone los certificados al rectorado. */
 function programRoutes({ certificates, europass }) {
   const router = Router();
   const home = (req) => `/school/${req.school._id}/programs`;
@@ -52,24 +52,29 @@ function programRoutes({ certificates, europass }) {
 
   /** Alumnos con algún curso del programa certificado, primero los que ya pueden recibirlo. */
   async function rowsOf(program) {
-    const [done, own] = await Promise.all([
+    const [done, own, rejected] = await Promise.all([
       Certificate.find({ courseId: { $in: coursesIn([program]) }, active: true }).lean(),
       Certificate.find({ courseId: program._id, active: true }).lean(),
+      Certificate.find({ courseId: program._id, status: 'rejected' }).sort('decidedAt').lean(),
     ]);
     const ids = [...new Set([...done, ...own].map(({ studentId }) => studentId))];
     const students = await Student.find({ _id: { $in: ids } }).lean();
+    const lastRejected = new Map(rejected.map((certificate) => [certificate.studentId, certificate]));
     const inForce = new Set(done.filter(({ status }) => status === 'issued').map(({ _id }) => _id));
     return students.map((student) => {
       const progress = progressOf(program, done.filter(({ studentId }) => studentId === student._id));
       const certificate = own.find(({ studentId }) => studentId === student._id);
       const issued = certificate?.status === 'issued' ? certificate : null;
+      const proposed = certificate?.status === 'proposed';
       return {
         student,
         ...progress,
         certificate: issued,
-        pending: certificate && !issued ? certificate : null,
+        proposed,
+        rejected: certificate ? null : lastRejected.get(student._id),
+        pending: certificate?.status === 'pending' ? certificate : null,
         affected: Boolean(issued) && issued.parts.some(({ certificateId }) => !inForce.has(certificateId)),
-        ready: progress.finished && !issued,
+        ready: progress.finished && !issued && !proposed,
       };
     }).sort((a, b) => b.ready - a.ready || b.affected - a.affected
       || a.student.displayName.localeCompare(b.student.displayName, 'es'));
@@ -86,6 +91,7 @@ function programRoutes({ certificates, europass }) {
         courses: program.required.length + program.optionalCount,
         degree: req.school.degrees.find(({ _id }) => _id.equals(program.degreeId))?.name,
         ready: rows[index].filter(({ ready }) => ready).length,
+        proposed: rows[index].filter(({ proposed }) => proposed).length,
         affected: rows[index].filter(({ affected }) => affected).length,
         issued: rows[index].filter(({ certificate }) => certificate).length,
       })),
@@ -121,7 +127,7 @@ function programRoutes({ certificates, europass }) {
 
   router.post('/:programId/delete', async (req, res) => {
     if (await Certificate.exists({ courseId: req.program._id })) {
-      throw new AppError(409, 'No se puede borrar: ya se han emitido certificados de este programa.');
+      throw new AppError(409, 'No se puede borrar: ya hay certificados o propuestas de este programa.');
     }
     await Program.deleteOne({ _id: req.program._id });
     await Activity.deleteMany({ courseId: req.program._id });
@@ -156,7 +162,7 @@ function programRoutes({ certificates, europass }) {
       return res.redirect(`${home(req)}/${program._id}`);
     }
     return res.render('school/programIssue', {
-      title: 'Revisar y emitir',
+      title: 'Revisar y proponer',
       program,
       previews: rows.map(({ student, parts, pending }) => ({
         student,
@@ -178,9 +184,9 @@ function programRoutes({ certificates, europass }) {
     if (!selected.length) throw new AppError(400, 'Marca al menos un alumno.');
     const rows = (await rowsOf(program)).filter(({ student }) => selected.includes(student._id));
     const partsOf = new Map(rows.map(({ student, parts, finished }) => [student._id, finished ? parts : null]));
-    const history = await issueSelected(req, rows.map(({ student }) => student), (student) => certificates.issueProgram({
-      student, program, school: req.school, managerName: req.managerName, parts: partsOf.get(student._id),
-    }));
+    const history = await issueSelected(req, rows.map(({ student }) => student), (student) => certificates.proposeProgram({
+      student, program, school: req.school, managerId: req.session.user.id, managerName: req.managerName, parts: partsOf.get(student._id),
+    }), 'proposed');
     await record(req, program._id, history);
     res.redirect(`${home(req)}/${program._id}`);
   });
@@ -189,7 +195,7 @@ function programRoutes({ certificates, europass }) {
     const reason = text(req.body.reason, 'Motivo', 200);
     const certificate = await Certificate.findOne({ _id: req.params.id, courseId: req.program._id }).lean();
     if (!certificate) throw new AppError(404, 'El certificado no existe.');
-    await revokeCertificate(certificates, certificate, reason);
+    await onLedger(() => certificates.revoke(certificate, reason));
     await record(req, req.program._id, [{ action: 'revoked', studentId: certificate.studentId, certificateId: certificate._id }]);
     flash(req, 'Certificado de {name} revocado.', { name: certificate.studentName });
     res.redirect(`${home(req)}/${req.program._id}`);

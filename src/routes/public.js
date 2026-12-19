@@ -12,6 +12,9 @@ const RESULTS = {
   valid: { status: 200, tone: 'bien', heading: 'Certificado auténtico', detail: 'Los datos del certificado coinciden con la huella que se guardó al emitirlo.' },
   revoked: { status: 200, tone: 'mal', heading: 'Certificado revocado', detail: 'Se emitió, pero se ha anulado después. Ya no tiene validez.' },
   affected: { status: 200, tone: 'gris', heading: 'Certificado pendiente de revisión', detail: 'Es auténtico, pero alguno de sus cursos ya no está en vigor. Consulta con la escuela.' },
+  proposed: { status: 200, tone: 'gris', heading: 'Certificado pendiente de aprobar', detail: 'La escuela lo ha propuesto, pero el rectorado todavía no lo ha aprobado. Aún no tiene validez.' },
+  rejected: { status: 200, tone: 'mal', heading: 'Certificado no aprobado', detail: 'El rectorado rechazó la propuesta. No tiene validez.' },
+  unapproved: { status: 200, tone: 'mal', heading: 'Certificado no fiable', detail: 'No consta la aprobación del rectorado, que es obligatoria en los programas. No lo des por bueno.' },
   altered: { status: 200, tone: 'mal', heading: 'Certificado no fiable', detail: 'Los datos no coinciden con el registro. No lo des por bueno.' },
   pending: { status: 200, tone: 'gris', heading: 'Certificado sin registrar todavía', detail: 'La emisión no se ha confirmado todavía. Vuelve a probar más tarde.' },
   'not-found': { status: 404, tone: 'gris', heading: 'Certificado no encontrado', detail: 'No hay ningún certificado con ese código. Comprueba que esté completo.' },
@@ -35,7 +38,7 @@ function publicRoutes({ config, certificates, credentials }) {
   router.get('/', (req, res) => {
     const { user } = req.session;
     if (user?.role === 'student') return res.redirect('/student');
-    if (user) return res.redirect(res.locals.isManager ? '/school' : '/professor');
+    if (user) return res.redirect(res.locals.isManager ? '/school' : res.locals.isApprover ? '/rectorate' : '/professor');
     return res.render('home', {
       title: 'Inicio', home: true, example: { ...EXAMPLE, hash: exampleHash }, demoUsers: config.authMode === 'demo' ? demoUsers : null,
     });

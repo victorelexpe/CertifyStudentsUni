@@ -1,5 +1,5 @@
 'use strict';
-// Crea en Keyrock la aplicación, los roles y dos cuentas de prueba.
+// Crea en Keyrock la aplicación, los roles y tres cuentas de prueba.
 const {
   KEYROCK_URL, KEYROCK_ADMIN_EMAIL, KEYROCK_ADMIN_PASSWORD, KEYROCK_TEST_PASSWORD,
   PUBLIC_URL = 'http://localhost:3001',
@@ -38,14 +38,18 @@ async function main() {
 
   const accounts = [
     { role: 'Professor', username: 'profesora', email: 'profesora@example.com' },
+    { role: 'Professor', username: 'rectorado', email: 'rectorado@example.com' },
     { role: 'Student', username: 'alumno', email: 'alumno@example.com' },
   ];
   const { users } = await api('GET', '/users');
+  const roles = {};
+  for (const name of ['Professor', 'Student']) {
+    roles[name] = (await api('POST', `/applications/${application.id}/roles`, { role: { name } })).role;
+  }
   for (const { role: name, username, email } of accounts) {
-    const { role } = await api('POST', `/applications/${application.id}/roles`, { role: { name } });
     const user = users.find((item) => item.email === email)
       || (await api('POST', '/users', { user: { username, email, password: KEYROCK_TEST_PASSWORD } })).user;
-    await api('POST', `/applications/${application.id}/users/${user.id}/roles/${role.id}`);
+    await api('POST', `/applications/${application.id}/users/${user.id}/roles/${roles[name].id}`);
     console.log(`Cuenta ${email} con rol ${name}`);
   }
   console.log(`\nCopia esto en .env:\nKEYROCK_CLIENT_ID=${application.id}\nKEYROCK_CLIENT_SECRET=${application.secret}`);

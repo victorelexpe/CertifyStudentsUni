@@ -21,16 +21,17 @@ function hashCertificate(c) {
 }
 
 function createCertificateService({ ledger, credentials, issuerName }) {
-  /** Registra un certificado pendiente. Se puede repetir sin riesgo si un intento falló a medias. */
+  /** Registra un certificado pendiente, o su propuesta si es de un programa. Se puede repetir sin riesgo si un intento falló a medias. */
   async function register(certificate) {
     const existing = await ledger.read(certificate._id);
     if (existing && existing.hash !== certificate.hash) {
       throw new Error(`La huella registrada de ${certificate._id} no coincide`);
     }
+    const proposal = certificate.parts.length > 0;
     let tx = {};
     if (!existing) {
       try {
-        tx = await ledger.issue(certificate._id, certificate.hash);
+        tx = await ledger[proposal ? 'propose' : 'issue'](certificate._id, certificate.hash);
       } catch (error) {
         // Otra petición simultánea pudo registrarlo antes: si es el mismo, no hay error.
         const entry = await ledger.read(certificate._id).catch(() => null);
@@ -39,7 +40,7 @@ function createCertificateService({ ledger, credentials, issuerName }) {
     }
     return Certificate.findOneAndUpdate(
       { _id: certificate._id, status: 'pending' },
-      { status: 'issued', ...(tx.txId && { ledgerTx: tx.txId }) },
+      { status: proposal ? 'proposed' : 'issued', ...(tx.txId && { ledgerTx: tx.txId }) },
       { returnDocument: 'after' },
     );
   }
@@ -81,22 +82,73 @@ function createCertificateService({ ledger, credentials, issuerName }) {
     });
   }
 
-  /** Certificado de un programa. "parts" son los certificados de sus cursos: se comprueban antes de darlos por buenos. */
-  async function issueProgram({ student, program, school, managerName, parts }) {
-    if (!parts?.length) throw new AppError(409, 'El alumno todavía no ha completado el programa.');
-    const results = await Promise.all(parts.map(({ _id }) => verify(_id)));
-    if (results.some(({ result }) => result === 'unavailable')) throw new Error('El registro no responde');
-    if (results.some(({ result }) => result !== 'valid')) {
-      throw new AppError(409, 'Alguno de sus certificados de curso no es fiable. Compruébalos antes de emitir.');
+  /** Comprueba en el registro los certificados de curso que forman un programa. */
+  const checkParts = (parts) => Promise.all(parts.map(async (part) => ({
+    ...part, result: (await verify(part.certificateId)).result,
+  })));
+
+  async function requireValid(parts) {
+    const checked = await checkParts(parts);
+    if (checked.some(({ result }) => result === 'unavailable')) throw new Error('El registro no responde');
+    if (checked.some(({ result }) => result !== 'valid')) {
+      throw new AppError(409, 'Alguno de sus certificados de curso no es fiable o no está en vigor.');
     }
+  }
+
+  /** Propone al rectorado el certificado de un programa. "parts" son los certificados de sus cursos. */
+  async function proposeProgram({ student, program, school, managerId, managerName, parts }) {
+    if (!parts?.length) throw new AppError(409, 'El alumno todavía no ha completado el programa.');
+    const included = parts.map(({ _id, courseName, hash }) => ({ certificateId: _id, courseName, hash }));
+    await requireValid(included);
     return create(student, program._id, {
       courseName: program.name,
       courseDescription: program.description,
       completedTasks: parts.length,
       professorName: managerName,
       school: school.name,
-      parts: parts.map(({ _id, courseName, hash }) => ({ certificateId: _id, courseName, hash })),
+      proposedBy: managerId,
+      parts: included,
     });
+  }
+
+  /** Lo que ve el rectorado antes de decidir: si los datos son los propuestos y cómo está cada curso. */
+  async function review(certificate) {
+    const [entry, parts] = await Promise.all([ledger.read(certificate._id), checkParts(certificate.parts)]);
+    return { intact: entry?.hash === hashCertificate(certificate), entry, parts };
+  }
+
+  async function decide(certificate, approver, details) {
+    await Certificate.updateOne(
+      { _id: certificate._id, status: 'proposed' },
+      { ...details, approverName: approver.name, decidedAt: new Date() },
+    );
+  }
+
+  /** Segunda firma. Si un intento anterior llegó al registro pero no se guardó aquí, se completa. */
+  async function approve(certificate, approver) {
+    if (certificate.status !== 'proposed') throw new AppError(409, 'Esta propuesta ya está resuelta.');
+    if (certificate.proposedBy === approver.userId) {
+      throw new AppError(409, 'No puedes aprobar una propuesta tuya: debe hacerlo otra persona del rectorado.');
+    }
+    const entry = await ledger.read(certificate._id);
+    if (entry?.hash !== hashCertificate(certificate)) {
+      throw new AppError(409, 'Los datos no coinciden con los que propuso la escuela. No se puede aprobar.');
+    }
+    if (entry.status === 'REJECTED') throw new AppError(409, 'En el registro consta como rechazada. Recházala para terminar.');
+    let tx = {};
+    if (entry.status === 'PROPOSED') {
+      await requireValid(certificate.parts);
+      tx = await ledger.approve(certificate._id, entry.hash);
+    }
+    await decide(certificate, approver, { status: 'issued', ...(tx.txId && { approvalTx: tx.txId }) });
+  }
+
+  async function reject(certificate, approver, reason) {
+    if (certificate.status !== 'proposed') throw new AppError(409, 'Esta propuesta ya está resuelta.');
+    const entry = await ledger.read(certificate._id);
+    if (entry?.status === 'ISSUED') throw new AppError(409, 'En el registro consta como aprobada. Apruébala para terminar.');
+    if (entry?.status === 'PROPOSED') await ledger.reject(certificate._id);
+    await decide(certificate, approver, { status: 'rejected', active: false, revocationReason: reason });
   }
 
   async function revoke(certificate, reason) {
@@ -130,19 +182,22 @@ function createCertificateService({ ledger, credentials, issuerName }) {
     if (entry.hash !== currentHash) {
       return { result: 'altered', registeredHash: entry.hash, currentHash };
     }
+    // Sin la aprobación no es un certificado: no se muestran sus datos.
+    if (entry.status === 'PROPOSED') return { result: 'proposed' };
+    if (entry.status === 'REJECTED') return { result: 'rejected' };
     if (entry.status === 'REVOKED') return { result: 'revoked', certificate };
     if (!certificate.parts?.length) return { result: 'valid', certificate };
+    // Un programa registrado sin la firma del rectorado no vale, aunque la huella coincida.
+    if (!entry.approvedAt) return { result: 'unapproved' };
 
     // Un programa vale lo que valen sus cursos: si uno se revoca después, hay que avisarlo.
-    const parts = await Promise.all(certificate.parts.map(async (part) => ({
-      ...part, result: (await verify(part.certificateId)).result,
-    })));
-    const checked = { ...certificate, parts };
+    const parts = await checkParts(certificate.parts);
+    const checked = { ...certificate, parts, approvedAt: entry.approvedAt };
     if (parts.some((part) => part.result === 'unavailable')) return { result: 'unavailable' };
     return { result: parts.every((part) => part.result === 'valid') ? 'valid' : 'affected', certificate: checked };
   }
 
-  return { issue, issueProgram, revoke, verify };
+  return { issue, proposeProgram, review, approve, reject, revoke, verify };
 }
 
 module.exports = { createCertificateService, hashCertificate };

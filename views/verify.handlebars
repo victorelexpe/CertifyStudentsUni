@@ -21,13 +21,15 @@
 						{{/if}}
 						<div><dt>{{t "Emisor"}}</dt><dd>{{issuer}}</dd></div>
 						<div><dt>{{t "Emitido"}}</dt><dd>{{date issuedAt}}</dd></div>
+						{{#if approvedAt}}<div><dt>{{t "Aprobado"}}</dt><dd>{{t "Por el rectorado, el {date}" date=(date approvedAt)}}</dd></div>{{/if}}
 						{{#if revokedAt}}<div class="alerta"><dt>{{t "Revocado"}}</dt><dd>{{date revokedAt}}</dd></div>{{/if}}
 					</dl>
 					<details>
 						<summary>{{t "Datos técnicos"}}</summary>
 						<dl class="tecnicos">
 							<div><dt>{{t "Huella SHA-256"}}</dt><dd>{{hash}}</dd></div>
-							{{#if ledgerTx}}<div><dt>{{t "Transacción en el registro"}}</dt><dd>{{ledgerTx}}</dd></div>{{/if}}
+							{{#if ledgerTx}}<div><dt>{{#if parts}}{{t "Firma de la escuela en el registro"}}{{else}}{{t "Transacción en el registro"}}{{/if}}</dt><dd>{{ledgerTx}}</dd></div>{{/if}}
+							{{#if approvalTx}}<div><dt>{{t "Firma del rectorado en el registro"}}</dt><dd>{{approvalTx}}</dd></div>{{/if}}
 						</dl>
 					</details>
 				</div>

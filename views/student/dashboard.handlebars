@@ -62,6 +62,7 @@
 					<div class="pie-panel">
 						<span>{{t "{done} de" done=done}} {{plural total "curso" "cursos"}}</span>
 						{{#if (eq certificate.status "issued")}}<a class="boton" href="/certificates/{{certificate._id}}/pdf">{{t "Descargar certificado"}}</a>
+						{{else if (eq certificate.status "proposed")}}<span class="estado">{{t "Pendiente del rectorado"}}</span>
 						{{else if finished}}<span class="estado">{{t "Pendiente de emitir"}}</span>{{/if}}
 					</div>
 				</article>

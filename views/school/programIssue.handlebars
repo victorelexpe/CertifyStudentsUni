@@ -2,8 +2,8 @@
 	{{> csrf}}
 	<p class="volver"><a href="/school/{{school._id}}/programs/{{program._id}}">{{t "Volver al programa"}}</a></p>
 	<div class="titular">
-		<div><h1>{{t "Revisar y emitir"}}</h1><p class="entrada">{{t "Comprueba los nombres. Una vez emitido, un certificado no se edita: solo se puede revocar y emitir otro."}}</p></div>
-		<button class="boton">{{t "Emitir"}} {{plural previews.length "certificado" "certificados"}}</button>
+		<div><h1>{{t "Revisar y proponer"}}</h1><p class="entrada">{{t "Comprueba los nombres. El certificado no será válido hasta que el rectorado lo apruebe."}}</p></div>
+		<button class="boton">{{t "Proponer"}} {{plural previews.length "certificado" "certificados"}}</button>
 	</div>
 	<div class="galeria">
 		{{#each previews}}

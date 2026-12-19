@@ -5,6 +5,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const { start } = require('../src/server');
 const School = require('../src/models/school');
 const Staff = require('../src/models/staff');
+const Approver = require('../src/models/approver');
 const Student = require('../src/models/student');
 const Course = require('../src/models/course');
 const Program = require('../src/models/program');
@@ -26,6 +27,7 @@ async function seed({ ledger, config }) {
     { schoolId: informatics._id, email: 'raul.ortega@example.com', name: 'Raúl Ortega', addedBy },
     { schoolId: telecom._id, email: 'javier.soto@example.com', name: 'Javier Soto', userId: 'demo-profesor' },
   ]);
+  await Approver.create({ email: 'isabel.montes@example.com', name: 'Isabel Montes', userId: 'demo-rectorado' });
   const [computing, data] = informatics.degrees;
   const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
   const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
@@ -56,7 +58,7 @@ async function seed({ ledger, config }) {
     schoolId: informatics._id, name: 'Blockchain y datos', description: 'Registrar información de forma fiable y saber explicarla.',
     degreeId: computing._id, required: [networks._id, charts._id], optional: [], optionalCount: 0,
   });
-  // Ana ya puede recibir el certificado del programa; a Marta le falta un curso.
+  // Elena ya puede proponer el certificado del programa de Ana; a Marta le falta un curso.
   const professorName = 'Carmen Ruiz';
   const marta = students.at(-1);
   const service = createCertificateService({

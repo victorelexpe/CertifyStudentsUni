@@ -1,7 +1,7 @@
 <div class="pagina">
 	{{> schoolHeader}}
 	<div class="titular programas">
-		<p class="entrada">{{t "Un programa reúne varios cursos. Quien los completa recibe un certificado propio de la escuela."}}</p>
+		<p class="entrada">{{t "Un programa reúne varios cursos. Cuando alguien los completa, la escuela propone su certificado y el rectorado lo aprueba."}}</p>
 		{{#if canCreate}}<a class="boton" href="/school/{{school._id}}/programs/new">{{t "Crear programa"}}</a>{{/if}}
 	</div>
 	{{#if programs}}
@@ -14,7 +14,7 @@
 							<th scope="row"><a href="/school/{{@root.school._id}}/programs/{{_id}}">{{name}}</a>{{#if degree}}<span>{{degree}}</span>{{/if}}</th>
 							<td>{{plural courses "curso" "cursos"}}</td>
 							<td>{{plural issued "certificado" "certificados"}}</td>
-							<td>{{#if ready}}<span class="estado">{{t "{count} por emitir" count=ready}}</span>{{/if}} {{#if affected}}<span class="alerta">{{t "{count} por revisar" count=affected}}</span>{{/if}}</td>
+							<td>{{#if ready}}<span class="estado">{{t "{count} por proponer" count=ready}}</span>{{/if}} {{#if proposed}}<span class="nota">{{t "{count} en el rectorado" count=proposed}}</span>{{/if}} {{#if affected}}<span class="alerta">{{t "{count} por revisar" count=affected}}</span>{{/if}}</td>
 						</tr>
 					{{/each}}
 				</tbody>

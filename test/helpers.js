@@ -9,6 +9,7 @@ const { loadConfig } = require('../src/config');
 const { createLocalLedger } = require('../src/services/localLedger');
 const School = require('../src/models/school');
 const Staff = require('../src/models/staff');
+const Approver = require('../src/models/approver');
 const Course = require('../src/models/course');
 const Certificate = require('../src/models/certificate');
 const Enrollment = require('../src/models/enrollment');
@@ -42,6 +43,7 @@ beforeEach(async () => {
     { schoolId: first._id, email: 'carmen.ruiz@example.com', name: 'Carmen Ruiz' },
     { schoolId: first._id, email: 'javier.soto@example.com', name: 'Javier Soto' },
   ]);
+  await Approver.create({ email: 'isabel.montes@example.com', name: 'Isabel Montes' });
 });
 
 const tokenIn = (html) => html.match(/name="_csrf" value="([0-9a-f]{64})"/)?.[1];

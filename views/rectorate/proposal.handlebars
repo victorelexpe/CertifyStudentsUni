@@ -1,0 +1,29 @@
+<div class="pagina">
+	<p class="volver"><a href="/rectorate">{{t "Rectorado"}}</a></p>
+	<h1>{{t "Revisar propuesta"}}</h1>
+	<p class="entrada">{{t "Al aprobarla, el rectorado firma la misma huella que propuso la escuela. Después, solo la escuela puede revocar el certificado."}}</p>
+	{{#unless intact}}<p class="alerta">{{t "Los datos no coinciden con los que propuso la escuela. No se puede aprobar."}}</p>{{/unless}}
+	{{#if own}}<p class="alerta">{{t "No puedes aprobar una propuesta tuya: debe hacerlo otra persona del rectorado."}}</p>{{/if}}
+	<div class="comprobado">
+		{{> diploma certificate}}
+		<div class="panel datos">
+			<h2>{{t "Propuesta"}}</h2>
+			<dl>
+				<div><dt>{{t "Alumno"}}</dt><dd>{{certificate.studentName}}{{#if student.email}}<br><span class="nota">{{student.email}}</span>{{/if}}</dd></div>
+				<div><dt>{{t "Escuela"}}</dt><dd>{{certificate.school}}</dd></div>
+				<div><dt>{{t "Propuesto por"}}</dt><dd>{{certificate.professorName}}</dd></div>
+				<div><dt>{{t "Cursos"}}</dt><dd><ul class="partes">{{#each certificate.parts}}<li><a href="/verify/{{certificateId}}">{{courseName}}</a> {{#if (eq result "valid")}}<span class="estado">{{t "Auténtico"}}</span>{{else if (eq result "revoked")}}<span class="alerta">{{t "Revocado"}}</span>{{else if (eq result "unavailable")}}<span class="nota">{{t "Sin comprobar"}}</span>{{else}}<span class="alerta">{{t "No fiable"}}</span>{{/if}}</li>{{/each}}</ul></dd></div>
+			</dl>
+			{{#if canApprove}}<form class="decision" action="/rectorate/{{certificate._id}}/approve" method="post">{{> csrf}}<button class="boton">{{t "Aprobar certificado"}}</button></form>{{/if}}
+			<details class="peligro">
+				<summary>{{t "Rechazar"}}</summary>
+				<form action="/rectorate/{{certificate._id}}/reject" method="post">
+					{{> csrf}}
+					<label for="reason">{{t "Motivo (lo verá la escuela)"}}</label>
+					<input id="reason" name="reason" maxlength="200" required>
+					<button class="boton rojo">{{t "Rechazar propuesta"}}</button>
+				</form>
+			</details>
+		</div>
+	</div>
+</div>

@@ -21,11 +21,16 @@ const schema = new Schema({
 
   hash: { type: String, required: true },
   ledgerTx: String,
-  // pending: guardado aquí, aún sin confirmar en el registro
-  status: { type: String, enum: ['pending', 'issued', 'revoked'], default: 'pending' },
+  // pending: guardado aquí, aún sin confirmar en el registro. Los de programa pasan antes por el
+  // rectorado: proposed y, después, issued o rejected.
+  status: { type: String, enum: ['pending', 'proposed', 'issued', 'rejected', 'revoked'], default: 'pending' },
+  proposedBy: String, // cuenta del responsable: nadie aprueba lo que ha propuesto
+  approverName: String,
+  decidedAt: Date,
+  approvalTx: String,
   revokedAt: Date,
-  revocationReason: String,
-  // true salvo si está revocado; permite reemitir después de revocar
+  revocationReason: String, // también el motivo de un rechazo
+  // true salvo si está revocado o rechazado; permite emitir otro
   active: { type: Boolean, default: true },
 });
 

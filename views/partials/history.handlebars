@@ -10,6 +10,7 @@
 							{{#if (eq action "imported")}}<span>{{plural to "alumno pendiente de entrar" "alumnos pendientes de entrar"}}</span>{{/if}}
 							{{#with certificate}}
 								{{#if (eq ../action "revoked")}}<span>{{t "Motivo: {reason}" reason=revocationReason}}</span>{{/if}}
+								{{#if (eq ../action "rejected")}}<span>{{t "Motivo: {reason}" reason=revocationReason}}</span>{{/if}}
 								<span><a href="/verify/{{_id}}">{{t "Página pública"}}</a></span>
 							{{/with}}
 						</th>

@@ -15,7 +15,7 @@ const { flash } = require('../flash');
 const { AppError } = require('../errors');
 const { text, personName, email } = require('../validation');
 
-const STATES = ['issued', 'revoked', 'pending'];
+const STATES = ['issued', 'proposed', 'rejected', 'revoked', 'pending'];
 const VOWELS = { a: '[aáàäâ]', e: '[eéèëê]', i: '[iíìïî]', o: '[oóòöô]', u: '[uúùüû]', n: '[nñ]' };
 /** Busca sin distinguir tildes ni mayúsculas. */
 const loose = (value) => new RegExp(value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

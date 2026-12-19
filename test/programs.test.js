@@ -31,12 +31,14 @@ async function setup() {
   };
   const issue = (name = 'Ana García') => manager.post(`${base}/issue`, { student: 'demo-ana', 'name_demo-ana': name });
   const own = () => Certificate.findOne({ courseId: program._id, active: true }).lean();
-  return { professor, manager, student, program, home, base, fields, ids: [one, two, three], certify, issue, own };
+  const rectorate = await login('demo-rectorado');
+  const approve = async () => rectorate.post(`/rectorate/${(await own())._id}/approve`);
+  return { professor, manager, student, program, home, base, fields, ids: [one, two, three], certify, issue, own, rectorate, approve };
 }
 const verifyPage = async (id) => (await request(context.app).get(`/verify/${id}`)).text;
 
 test('un programa se certifica al completar obligatorios y optativos', async () => {
-  const { manager, student, base, ids, certify, issue, own } = await setup();
+  const { manager, student, base, ids, certify, issue, own, approve } = await setup();
   await certify(ids[1]);
   await certify(ids[2]); // dos optativos no suplen al obligatorio
   await issue().expect(302);
@@ -44,13 +46,14 @@ test('un programa se certifica al completar obligatorios y optativos', async () 
   assert.match((await student.get('/student')).text, /1 de 2 cursos/);
 
   await certify(ids[0]);
-  assert.match((await manager.get(base)).text, /Listo para emitir/);
+  assert.match((await manager.get(base)).text, /Listo para proponer/);
   assert.match((await manager.get(`${base}/issue?student=demo-ana`).expect(200)).text, /por haber completado el programa[\s\S]*Uno/);
   assert.equal(await own(), null); // la vista previa no emite
   await issue('Otro Nombre').expect(302);
   assert.equal(await own(), null);
   await Promise.all([issue(), issue(), issue()]);
   assert.equal(await Certificate.countDocuments({ 'parts.0': { $exists: true } }), 1);
+  await approve();
 
   const certificate = await own();
   assert.deepEqual([certificate.status, certificate.professorName, certificate.completedTasks], ['issued', 'Elena Vega', 3]);
@@ -74,10 +77,11 @@ test('un programa se certifica al completar obligatorios y optativos', async () 
 });
 
 test('si se revoca un curso, el programa avisa y el responsable decide', async () => {
-  const { professor, manager, student, base, ids, certify, issue, own } = await setup();
+  const { professor, manager, student, base, ids, certify, issue, own, approve } = await setup();
   const first = await certify(ids[0]);
   await certify(ids[1]);
   await issue();
+  await approve();
   const { _id } = await own();
   await professor.post(`/professor/courses/${ids[0]}/certificates/${first._id}/revoke`, { reason: 'Error' }).expect(302);
   assert.match(await verifyPage(_id), /Certificado pendiente de revisión[\s\S]*Revocado/);
@@ -90,7 +94,7 @@ test('si se revoca un curso, el programa avisa y el responsable decide', async (
 });
 
 test('la huella protege la lista de cursos, y no se emite sobre un certificado manipulado', async () => {
-  const { ids, certify, issue, own } = await setup();
+  const { ids, certify, issue, own, approve } = await setup();
   await certify(ids[0]);
   const second = await certify(ids[1]);
   await Certificate.updateOne({ _id: second._id }, { studentName: 'Otra' });
@@ -98,6 +102,7 @@ test('la huella protege la lista de cursos, y no se emite sobre un certificado m
   assert.equal(await own(), null);
   await Certificate.updateOne({ _id: second._id }, { studentName: 'Ana García' });
   await issue().expect(302);
+  await approve();
   const { _id, parts } = await own();
   for (const change of [{ 'parts.0.courseName': 'Falso' }, { parts: [] }, { parts: parts.slice(1) }]) {
     await Certificate.updateOne({ _id }, change);
@@ -108,7 +113,7 @@ test('la huella protege la lista de cursos, y no se emite sobre un certificado m
 });
 
 test('si el registro no responde, el programa no se emite ni se da por malo', async (t) => {
-  const { manager, base, ids, certify, issue, own } = await setup();
+  const { manager, base, ids, certify, issue, own, approve } = await setup();
   await certify(ids[0]);
   await certify(ids[1]);
   t.mock.method(console, 'error', () => {});
@@ -118,6 +123,7 @@ test('si el registro no responde, el programa no se emite ni se da por malo', as
   assert.equal(await own(), null);
   broken.mock.restore();
   await issue().expect(302);
+  await approve();
   const { _id, parts } = await own();
   const read = context.ledger.read.bind(context.ledger);
   t.mock.method(context.ledger, 'read', async (id) => { if (id === parts[0].certificateId) throw new Error('caído'); return read(id); });

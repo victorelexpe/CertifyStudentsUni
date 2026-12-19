@@ -125,7 +125,9 @@ function studentRoutes() {
   });
 
   router.get('/certificates', async (req, res) => {
-    const certificates = await Certificate.find({ studentId: req.student._id }).sort('-issuedAt').lean();
+    const certificates = await Certificate.find({
+      studentId: req.student._id, status: { $nin: ['proposed', 'rejected'] },
+    }).sort('-issuedAt').lean();
     res.render('student/certificates', { title: 'Mis certificados', certificates });
   });
 

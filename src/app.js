@@ -11,6 +11,7 @@ const mongoose = require('mongoose');
 const { createCertificateService } = require('./services/certificates');
 const { createKeyrock } = require('./services/keyrock');
 const { membershipsOf } = require('./services/staff');
+const Approver = require('./models/approver');
 const { createCredentialService } = require('./services/credentials');
 const { language, translate, plural, formatDate, formatDateTime } = require('./i18n');
 const { AppError } = require('./errors');
@@ -21,6 +22,7 @@ const { authRoutes } = require('./routes/auth');
 const { studentRoutes } = require('./routes/student');
 const { professorRoutes } = require('./routes/professor');
 const { schoolRoutes } = require('./routes/school');
+const { rectorateRoutes } = require('./routes/rectorate');
 const { publicRoutes } = require('./routes/public');
 
 const root = path.join(__dirname, '..');
@@ -80,10 +82,14 @@ function createApp({ config, ledger, quiet = false }) {
   app.use(async (req, res, next) => {
     res.locals.user = req.session.user;
     if (req.session.user?.role === 'professor') {
-      req.memberships = await membershipsOf(req.session.user.id);
+      [req.memberships, req.approver] = await Promise.all([
+        membershipsOf(req.session.user.id), Approver.findOne({ userId: req.session.user.id }).lean(),
+      ]);
+      res.locals.isApprover = Boolean(req.approver);
+      res.locals.onlyApprover = res.locals.isApprover && !req.memberships.length;
       res.locals.isManager = req.memberships.some(({ manager }) => manager);
     }
-    res.locals.section = req.path.startsWith('/school') ? 'school' : req.path.startsWith('/verify') ? 'verify'
+    res.locals.section = req.path.startsWith('/school') ? 'school' : req.path.startsWith('/rectorate') ? 'rectorate' : req.path.startsWith('/verify') ? 'verify'
       : req.path.startsWith('/student/certificates') ? 'certificates' : 'courses';
     res.locals.isDemo = config.authMode === 'demo';
     res.locals.isLocalLedger = ledger.kind === 'local';
@@ -99,6 +105,7 @@ function createApp({ config, ledger, quiet = false }) {
   const europass = Boolean(credentials.europass);
   app.use('/professor', requireRole('professor'), professorRoutes({ certificates, europass }));
   app.use('/school', requireRole('professor'), schoolRoutes({ certificates, europass }));
+  app.use('/rectorate', requireRole('professor'), rectorateRoutes({ certificates }));
 
   app.use((req, res) => {
     res.status(404).render('error', { title: 'Página no encontrada', message: req.t('La página que buscas no existe.') });

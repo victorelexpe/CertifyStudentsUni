@@ -17,7 +17,7 @@ npm ci
 npm run demo
 ```
 
-Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados; en «Programas» hay un certificado listo para emitir.
+Abre <http://localhost:3001> y entra como **Carmen Ruiz**. En «Seguridad en sistemas y redes» hay dos alumnos listos para certificar: pulsa «Revisar y emitir», comprueba cómo quedará cada certificado y emítelos. Después entra como **luis.martin** para descargar su certificado y comprobarlo. Con **Elena Vega**, responsable de la escuela, se ven todos sus cursos, profesorado y certificados; en «Programas» puede proponer el certificado de Ana, que **Isabel Montes** aprueba desde el rectorado.
 
 La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y pierde los datos al cerrarse.
 
@@ -42,7 +42,7 @@ flowchart LR
 2. El profesor crea un curso, importa la lista de alumnos y lleva el progreso de la clase en un cuaderno.
 3. Cuando un alumno termina, el profesor ve cómo quedará su certificado, revisa el nombre y emite. La aplicación guarda una copia de los datos del certificado y registra su huella SHA-256 en Fabric.
 4. El alumno descarga un PDF con un código QR y, si quiere, una credencial digital firmada.
-5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no fiable, en revisión o no encontrado.
+5. Al verificarlo, la huella se calcula de nuevo y se compara con la de Fabric. El resultado puede ser válido, revocado, pendiente, no aprobado, no fiable, en revisión o no encontrado.
 
 ### Escuelas y carreras
 
@@ -61,13 +61,30 @@ El responsable y el profesorado necesitan además el rol `Professor` en Keyrock,
 
 ### Certificados de programa
 
-Un programa reúne varios cursos de una escuela, obligatorios y optativos («estos dos y uno de estos tres»). Puede ser un curso académico completo o una especialización. El alumno ve su avance y, cuando lo completa, el responsable revisa y emite un certificado que enumera los cursos.
+Un programa reúne varios cursos de una escuela, obligatorios y optativos («estos dos y uno de estos tres»). Puede ser un curso académico completo o una especialización. El alumno ve su avance y, cuando lo completa, el responsable propone un certificado que enumera los cursos y el rectorado lo aprueba.
 
-- **Solo cuentan los cursos con certificado en vigor**, y antes de emitir se comprueba cada uno contra el registro.
+```mermaid
+flowchart LR
+  P[Escuela<br>propone] -->|firma de Org1| F[Hyperledger Fabric]
+  R[Rectorado<br>aprueba o rechaza] -->|firma de Org2| F
+  F --> V[Certificado válido]
+```
+
+
+- **Doble firma.** Escuela y rectorado son organizaciones distintas en Fabric y cada una firma con su clave. El contrato impide que una misma organización proponga y apruebe, y la plataforma impide que lo haga una misma persona. Sin la segunda firma, la comprobación pública nunca da el certificado por bueno.
+- **El rectorado firma lo que ve**: solo puede aprobar si los datos conservan la huella propuesta y todos los cursos siguen en vigor. Si rechaza, indica el motivo y la escuela puede proponer otro.
+- **Solo cuentan los cursos con certificado en vigor**, y antes de proponer se comprueba cada uno contra el registro.
 - **Su huella incluye las de todos sus cursos**: no se puede añadir, quitar ni cambiar ninguno sin que se note.
-- **Si después se revoca un curso**, la comprobación pública del programa pasa a «pendiente de revisión» y el responsable recibe el aviso en su lista. Revocarlo es decisión suya.
+- **Si después se revoca un curso**, la comprobación pública del programa pasa a «pendiente de revisión» y el responsable recibe el aviso en su lista. Revocarlo es decisión suya y no necesita al rectorado.
 
-Es un reconocimiento de la escuela, no un certificado académico oficial: no lleva notas ni créditos.
+Las personas del rectorado se dan de alta desde el servidor, y necesitan también el rol `Professor` en Keyrock:
+
+```bash
+npm run rectorado -- "Nombre Apellidos" correo@example.com
+npm run rectorado -- --quitar correo@example.com
+```
+
+Es un reconocimiento propio, no un certificado académico oficial: no lleva notas ni créditos.
 
 ### El sol de la huella
 
@@ -93,7 +110,7 @@ La web, los avisos y el PDF están en español e inglés. Se elige el idioma del
 ### Decisiones de diseño
 
 - **Sin datos personales en la cadena.** Lo que se escribe en una blockchain no se puede borrar, así que solo se guardan el identificador, la huella, el estado, las fechas y la organización emisora. La huella incluye un valor aleatorio para que no se pueda adivinar el nombre probando combinaciones.
-- **El contrato no permite modificar ni borrar.** Solo emitir, consultar y revocar, y únicamente revoca la organización que emitió.
+- **El contrato no permite modificar ni borrar.** Solo emitir, proponer, aprobar, rechazar, consultar y revocar, y únicamente revoca la organización que emitió.
 - **Fabric manda.** Si MongoDB y Fabric no coinciden, el certificado se muestra como no fiable.
 - **Fallos recuperables.** Si Fabric no responde al emitir, el certificado queda pendiente y el profesor puede reintentarlo sin crear duplicados.
 - **Corrección de errores.** Un certificado con el nombre mal escrito se revoca, el alumno corrige su nombre y el profesor emite otro.
@@ -106,16 +123,19 @@ Requisitos: Node.js 22.22.2 o posterior, Docker, `git`, `curl` y `jq`.
 npm ci
 cp .env.example .env         # rellena SESSION_SECRET y las contraseñas KEYROCK_*
 docker compose up -d         # MongoDB y Keyrock
-npm run keyrock:setup        # crea la aplicación, los roles y dos cuentas de prueba
+npm run keyrock:setup        # crea la aplicación, los roles y tres cuentas de prueba
                              # copia en .env las dos líneas que muestra
 npm run fabric:up            # red Fabric de pruebas y contrato
 npm run escuela -- ETSIINF "E.T.S. de Ingenieros Informáticos" "Profesora de prueba" profesora@example.com
+npm run rectorado -- "Rectorado de prueba" rectorado@example.com
 npm start
 ```
 
-Keyrock tarda unos segundos en arrancar la primera vez. Las cuentas son `profesora@example.com` y `alumno@example.com`, con la contraseña de `KEYROCK_TEST_PASSWORD`.
+Keyrock tarda unos segundos en arrancar la primera vez. Las cuentas son `profesora@example.com`, `rectorado@example.com` y `alumno@example.com`, con la contraseña de `KEYROCK_TEST_PASSWORD`.
 
 Para pararlo conservando los datos: `docker compose stop` y `npm run fabric:stop`. Para reanudarlo: `docker compose up -d` y `npm run fabric:up`.
+
+Si cambia la versión de `chaincode/package.json`, `npm run fabric:up` actualiza el contrato sin perder los registros. Las instalaciones anteriores a la doble firma deben añadir `FABRIC_RECTORATE_CRYPTO_PATH` a su `.env` (está en `.env.example`).
 
 `npm run fabric:down` elimina la red y **borra sus registros**, así que los certificados anteriores dejarán de ser verificables.
 
@@ -133,16 +153,18 @@ npm run lint
 
 | Ruta | Contenido |
 |---|---|
-| `src/routes` | Páginas públicas, de alumnado, de profesorado, de escuela y acceso |
+| `src/routes` | Páginas públicas, de alumnado, de profesorado, de escuela, de rectorado y acceso |
 | `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, Keyrock y registro (Fabric o local) |
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |
 | `chaincode` | Contrato inteligente |
-| `scripts` | Demo, alta de escuelas, configuración de Keyrock y red de Fabric |
+| `scripts` | Demo, alta de escuelas y del rectorado, configuración de Keyrock y red de Fabric |
 
 ## Límites conocidos
 
 - La red de Fabric es la de pruebas oficial: dos organizaciones en un mismo equipo. En producción, cada institución tendría sus propios nodos y claves.
+- Aquí un mismo servidor guarda las claves de la escuela y del rectorado. La doble firma protege de errores y abusos de las personas, pero no de quien controle ese servidor: para eso, el rectorado tendría que firmar desde uno propio.
+- La fecha de emisión de un certificado de programa es la de la propuesta, porque forma parte de la huella que firman ambos. La de aprobación se muestra en la página pública.
 - Las escuelas comparten una sola organización en Fabric: la separación entre ellas la aplica la plataforma, no la blockchain.
 - El nombre del certificado lo escribe el alumno; el profesor debe revisarlo antes de emitir.
 - Al borrar una cuenta se eliminan sus datos y sus certificados dejan de poder verificarse. En Fabric solo queda la huella.

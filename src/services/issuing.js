@@ -5,9 +5,9 @@ const { AppError } = require('../errors');
 
 /**
  * Emite los certificados marcados y avisa del resultado. Cada alumno va por separado: si uno
- * falla, los demás se emiten. Devuelve las entradas del historial.
+ * falla, los demás se emiten. Devuelve las entradas del historial. Los de programa se proponen.
  */
-async function issueSelected(req, students, issueOne) {
+async function issueSelected(req, students, issueOne, action = 'issued') {
   let issued = 0;
   const history = [];
   const problems = [];
@@ -18,7 +18,7 @@ async function issueSelected(req, students, issueOne) {
     }
     try {
       const certificate = await issueOne(student);
-      if (certificate) history.push({ action: 'issued', studentId: student._id, certificateId: certificate._id });
+      if (certificate) history.push({ action, studentId: student._id, certificateId: certificate._id });
       issued += 1;
     } catch (error) {
       if (!(error instanceof AppError)) console.error('No se pudo registrar el certificado:', error);
@@ -27,20 +27,22 @@ async function issueSelected(req, students, issueOne) {
         : req.t('{name}: el registro no responde. Vuelve a intentarlo más tarde.', { name: student.displayName }));
     }
   }
-  const summary = `${plural(req.lang, issued, 'certificado emitido', 'certificados emitidos')}.`;
-  flash(req, '{summary}', { summary: [summary, ...problems].join(' ') }, problems.length ? 'error' : 'ok');
+  const summary = action === 'proposed'
+    ? plural(req.lang, issued, 'propuesta enviada al rectorado', 'propuestas enviadas al rectorado')
+    : plural(req.lang, issued, 'certificado emitido', 'certificados emitidos');
+  flash(req, '{summary}', { summary: [`${summary}.`, ...problems].join(' ') }, problems.length ? 'error' : 'ok');
   return history;
 }
 
-/** Revoca y traduce un fallo del registro a un aviso comprensible. */
-async function revokeCertificate(certificates, certificate, reason) {
+/** Traduce un fallo del registro a un aviso comprensible. */
+async function onLedger(operation) {
   try {
-    await certificates.revoke(certificate, reason);
+    return await operation();
   } catch (error) {
     if (error instanceof AppError) throw error;
-    console.error('No se pudo revocar el certificado:', error);
+    console.error('Falló una operación en el registro:', error);
     throw new AppError(503, 'El registro de certificados no responde. Inténtalo más tarde.');
   }
 }
 
-module.exports = { issueSelected, revokeCertificate };
+module.exports = { issueSelected, onLedger };

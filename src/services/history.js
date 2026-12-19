@@ -16,6 +16,9 @@ const ACTIONS = {
   revoked: 'Certificado revocado',
   programCreated: 'Programa creado',
   programEdited: 'Programa editado',
+  proposed: 'Propuesto al rectorado',
+  approved: 'Aprobado por el rectorado',
+  rejected: 'Rechazado por el rectorado',
 };
 const NO_STUDENT = ['created', 'edited', 'assigned', 'imported', 'programCreated', 'programEdited'];
 

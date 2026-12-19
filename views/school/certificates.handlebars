@@ -4,7 +4,7 @@
 		<div class="barra">
 			<form class="filtro" method="get" role="search">
 				<input name="q" type="search" value="{{search}}" maxlength="100" placeholder="{{t "Alumno, curso o código"}}" aria-label="{{t "Alumno, curso o código"}}">
-				<select name="status" aria-label="{{t "Estado"}}"><option value="">{{t "Todos los estados"}}</option><option value="issued"{{#if (eq status "issued")}} selected{{/if}}>{{t "En vigor"}}</option><option value="revoked"{{#if (eq status "revoked")}} selected{{/if}}>{{t "Revocado"}}</option><option value="pending"{{#if (eq status "pending")}} selected{{/if}}>{{t "Sin registrar"}}</option></select>
+				<select name="status" aria-label="{{t "Estado"}}"><option value="">{{t "Todos los estados"}}</option><option value="issued"{{#if (eq status "issued")}} selected{{/if}}>{{t "En vigor"}}</option><option value="proposed"{{#if (eq status "proposed")}} selected{{/if}}>{{t "Pendiente del rectorado"}}</option><option value="rejected"{{#if (eq status "rejected")}} selected{{/if}}>{{t "Rechazado"}}</option><option value="revoked"{{#if (eq status "revoked")}} selected{{/if}}>{{t "Revocado"}}</option><option value="pending"{{#if (eq status "pending")}} selected{{/if}}>{{t "Sin registrar"}}</option></select>
 				<button class="boton segundo">{{t "Buscar"}}</button>
 			</form>
 		</div>
@@ -17,7 +17,7 @@
 							<th scope="row">{{studentName}}<span><a href="/verify/{{_id}}">{{t "Página pública"}}</a></span></th>
 							<td><a href="/school/{{@root.school._id}}/{{#if parts}}programs{{else}}courses{{/if}}/{{courseId}}">{{courseName}}</a><br><span class="nota">{{professorName}}</span></td>
 							<td>{{date issuedAt}}</td>
-							<td>{{#if (eq status "issued")}}<span class="estado">{{t "En vigor"}}</span>{{else if (eq status "revoked")}}<span class="alerta">{{t "Revocado"}}</span><br><span class="nota">{{t "Motivo: {reason}" reason=revocationReason}}</span>{{else}}<span class="nota">{{t "Sin registrar"}}</span>{{/if}}</td>
+							<td>{{#if (eq status "issued")}}<span class="estado">{{t "En vigor"}}</span>{{else if (eq status "revoked")}}<span class="alerta">{{t "Revocado"}}</span><br><span class="nota">{{t "Motivo: {reason}" reason=revocationReason}}</span>{{else if (eq status "proposed")}}<span class="nota">{{t "Pendiente del rectorado"}}</span>{{else if (eq status "rejected")}}<span class="alerta">{{t "Rechazado"}}</span><br><span class="nota">{{t "Motivo: {reason}" reason=revocationReason}}</span>{{else}}<span class="nota">{{t "Sin registrar"}}</span>{{/if}}</td>
 						</tr>
 					{{/each}}
 				</tbody>
