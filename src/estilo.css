@@ -49,7 +49,7 @@ summary { display: inline-flex; align-items: center; min-height: 44px; color: va
 .peligro summary { color: var(--rojo); }
 
 /* Estructura */
-.cabecera, .apertura, .resultado.bien, .resultado.mal { --foco: #fff; }
+.cabecera, .apertura, .proteccion, .resultado.bien, .resultado.mal { --foco: #fff; }
 .hoja { --foco: var(--azul-hondo); }
 .aviso-demo { padding: 6px var(--lado); background: var(--tinta); color: #fff; font-size: 13px; }
 .cabecera { display: flex; align-items: stretch; gap: 0 40px; padding: 0 var(--lado); background: var(--azul); color: #fff; }
@@ -154,7 +154,7 @@ progress::-moz-progress-bar { background: var(--azul); }
 
 /* Portada */
 .apertura { display: grid; grid-template-columns: 5fr 7fr; gap: 40px 64px; align-items: center; padding: 56px var(--lado) 64px; background: var(--azul); color: #fff; }
-.apertura h1 { font-size: clamp(36px, 4.2vw, 54px); line-height: 1.04; letter-spacing: -.03em; }
+.apertura h1 { font-size: clamp(33px, 3.7vw, 48px); line-height: 1.06; letter-spacing: -.03em; }
 .accion-principal > p { margin: 18px 0 28px; font-size: 18px; }
 .apertura figcaption { display: flex; align-items: center; gap: 12px; padding: 13px 18px; background: #fff; color: var(--tinta); border-top: 1px solid var(--linea); font-weight: 650; }
 .apertura .diploma { box-shadow: none; }
@@ -179,18 +179,74 @@ progress::-moz-progress-bar { background: var(--azul); }
 .apertura .soltar { border-color: #ffffffa6; }
 .apertura .soltar span { color: #fff; }
 .apertura .soltar:hover, .apertura .soltar.encima { border-color: #fff; background: var(--azul-hondo); }
-.acceso { display: grid; grid-template-columns: 5fr 7fr; gap: 20px 64px; align-items: center; padding: 32px var(--lado); background: #fff; }
-.acceso h2, .como h2 { font-size: 24px; }
-.acceso p { color: var(--gris); }
-.acceso form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.acceso button { padding: 12px 14px; border: 1px solid var(--borde); border-radius: 3px; background: #fff; text-align: left; }
+.recorrido, .pantallas, .conexiones, .acceso { padding: 64px var(--lado); }
+:is(.recorrido, .pantallas, .proteccion, .conexiones, .acceso) h2 { font-size: clamp(26px, 2.6vw, 32px); letter-spacing: -.02em; }
+.recorrido { background: #fff; }
+.recorrido > p, .acceso > p, .conexiones p { max-width: 44em; margin-top: 8px; color: var(--gris); }
+.recorrido > div { display: grid; grid-template-columns: 5fr 7fr; gap: 32px 64px; align-items: center; margin-top: 28px; }
+.recorrido ol { margin: 0; padding: 0; list-style: none; }
+.recorrido li { position: relative; padding: 14px 0 12px 58px; }
+.recorrido li:not(:last-child)::before { content: ""; position: absolute; left: 18px; top: 34px; bottom: -14px; width: 2px; background: var(--linea); }
+.recorrido label { display: block; cursor: pointer; }
+.recorrido label::after { content: ""; position: absolute; inset: 0; }
+.recorrido li a { position: relative; z-index: 1; display: inline-block; padding: 5px 0; font-size: 15px; }
+.recorrido b { display: block; font-size: 18px; }
+.recorrido label span span { color: var(--gris); }
+.recorrido input { position: absolute; left: 0; top: 14px; width: 38px; height: 38px; margin: 0; opacity: 0; }
+.recorrido .numero { position: absolute; left: 0; top: 14px; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--borde); border-radius: 50%; background: #fff; font-weight: 700; }
+.recorrido li:hover b, .recorrido :checked ~ span b { color: var(--azul); }
+.recorrido li:has(~ li :checked) .numero, .recorrido :checked + .numero { border-color: var(--azul); background: var(--azul); color: #fff; }
+.recorrido li:has(~ li :checked)::before { background: var(--azul); }
+.recorrido :focus-visible + .numero { outline: 3px solid var(--foco); outline-offset: 3px; }
+/* Lo que aún no ha rellenado nadie es un hueco con el número de su paso; lo último se resalta. */
+.recorrido .hueco { position: relative; width: fit-content; }
+.recorrido .hoja :is(dl, .sello).hueco { position: absolute; }
+.recorrido .sello { right: 4.4cqw; bottom: 3.6cqw; width: 15cqw; }
+.recorrido .sello .sol { position: static; width: 100%; }
+.recorrido .banda .hueco { margin: 5cqw 2cqw 0 3.4cqw; padding: .6cqw; }
+.recorrido .banda .escuela.hueco { margin-top: 1cqw; }
+.recorrido .texto > p.hueco { margin-left: -.6cqw; padding: .25cqw .6cqw; }
+.recorrido:has([value="1"]:checked) .hueco:not([data-paso="1"]),
+.recorrido:has([value="2"]:checked) .hueco:is([data-paso="3"], [data-paso="4"]),
+.recorrido:has([value="3"]:checked) .hueco[data-paso="4"] { outline: 1.5px dashed var(--borde); border-radius: 2px; }
+.recorrido:has([value="1"]:checked) .hueco:not([data-paso="1"]) > *,
+.recorrido:has([value="2"]:checked) .hueco:is([data-paso="3"], [data-paso="4"]) > *,
+.recorrido:has([value="3"]:checked) .hueco[data-paso="4"] > * { visibility: hidden; }
+.recorrido:has([value="1"]:checked) .hueco:not([data-paso="1"])::after,
+.recorrido:has([value="2"]:checked) .hueco:is([data-paso="3"], [data-paso="4"])::after,
+.recorrido:has([value="3"]:checked) .hueco[data-paso="4"]::after { content: attr(data-paso); position: absolute; inset: 0; display: grid; place-items: center; color: var(--gris); font: 700 max(11px, 1.9cqw)/1 "Libre Franklin", Arial, sans-serif; }
+.recorrido .banda .hueco { outline-color: #ffffffb3 !important; }
+.recorrido .banda .hueco::after { color: #fff !important; }
+.recorrido:has([value="1"]:checked) .texto [data-paso="1"],
+.recorrido:has([value="3"]:checked) .texto [data-paso="3"],
+.recorrido:has([value="4"]:checked) .texto [data-paso="4"] { background: #d8f1fc; }
+.recorrido:has([value="2"]:checked) .banda [data-paso="2"],
+.recorrido:has([value="3"]:checked) .banda [data-paso="3"] { background: var(--azul-hondo); outline: 1.5px solid var(--cian) !important; }
+.recorrido figcaption { min-height: 50px; padding: 13px 18px; border: 1px solid var(--linea); border-top: 0; background: #fff; font-weight: 650; }
+.recorrido figcaption span { display: none; align-items: center; gap: 12px; }
+.recorrido:has([value="1"]:checked) [data-estado="1"], .recorrido:has([value="2"]:checked) [data-estado="2"], .recorrido:has([value="3"]:checked) [data-estado="3"],
+.recorrido:has([value="4"]:checked) [data-estado="4"], .recorrido:has([value="5"]:checked) [data-estado="5"] { display: flex; }
+.pantallas > div { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px; }
+.pantallas img { display: block; width: 100%; height: auto; border: 1px solid var(--linea); border-radius: 4px; }
+.pantallas figcaption { margin-top: 16px; }
+.pantallas h3 { font-size: 19px; }
+.pantallas p { margin-top: 4px; color: var(--gris); }
+.proteccion { display: grid; grid-template-columns: 5fr 7fr; gap: 32px 64px; align-items: center; padding: 56px var(--lado); background: var(--azul); color: #fff; }
+.proteccion > .sol { width: min(100%, 380px); margin: auto; fill: #fff; }
+.proteccion dl > div { margin-top: 20px; }
+.proteccion dt, .conexiones dt { font-size: 18px; font-weight: 700; }
+.proteccion dd { margin-top: 2px; }
+.conexiones { display: grid; grid-template-columns: 5fr 7fr; gap: 28px 64px; }
+.conexiones dl { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; }
+.conexiones dd { margin-top: 4px; color: var(--gris); }
+.acceso { margin-bottom: -56px; background: #fff; scroll-margin-top: 0; }
+.acceso form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 32px; margin-top: 28px; }
+.acceso .fallo { grid-column: 1 / -1; margin: 0; }
+.acceso button { display: block; width: 100%; margin-top: 10px; padding: 14px 16px; border: 1px solid var(--borde); border-radius: 3px; background: #fff; text-align: left; }
 .acceso button:hover { border-color: var(--azul); background: #e4edf6; }
-.acceso b { display: block; color: var(--azul); overflow-wrap: anywhere; }
-.acceso span { font-size: 14px; color: var(--gris); }
-.como { padding: 48px var(--lado) 0; }
-.como > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 20px; }
-.como > div > div { padding: 24px; border-radius: 4px; background: #fff; }
-.como p { margin-top: 8px; color: var(--gris); }
+.acceso b { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--azul); }
+.acceso small { color: var(--gris); font-size: 14px; font-weight: 600; }
+.acceso button > span { display: block; margin-top: 2px; font-size: 15px; color: var(--gris); }
 
 /* Comprobación */
 .resultado { display: flex; align-items: center; gap: 22px; padding: 28px var(--lado); color: #fff; }
@@ -343,9 +399,6 @@ th .estado { display: inline-block; margin-top: 6px; }
 .declaracion p { margin-top: 8px; }
 
 /* Guía */
-.papeles > div { grid-template-columns: repeat(4, 1fr); }
-.papeles > div > div { display: flex; flex-direction: column; }
-.papeles a { margin-top: auto; padding: 14px 0 4px; font-weight: 600; }
 .guia { display: grid; grid-template-columns: 230px 1fr; gap: 40px; align-items: start; margin-top: 28px; }
 .guia nav { position: sticky; top: 24px; }
 .guia nav ul { padding: 0; list-style: none; }
@@ -369,19 +422,24 @@ th .estado { display: inline-block; margin-top: 6px; }
 	.guia nav { position: static; }
 	.guia section { padding: 24px 20px; }
 	.guia dl > div { grid-template-columns: 1fr; }
-	.como.papeles > div { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 560px) { .como.papeles > div { grid-template-columns: 1fr; } }
 @media print {
 	.cabecera, .aviso-demo, .pie, .guia nav { display: none; }
 	.guia { display: block; }
 	.guia article { break-inside: avoid; }
 }
 @media (max-width: 900px) {
-	.apertura, .acceso, .comprobado { grid-template-columns: 1fr; }
-	.acceso form { grid-template-columns: 1fr 1fr; }
-	.como > div { grid-template-columns: 1fr; }
+	.apertura, .comprobado, .recorrido > div, .pantallas > div, .proteccion, .conexiones, .acceso form { grid-template-columns: 1fr; }
+	.recorrido, .pantallas, .conexiones, .acceso { padding-block: 40px; }
+	.recorrido > div { display: flex; flex-direction: column; align-items: stretch; }
+	.recorrido figure { order: -1; }
+	.proteccion > .sol { width: 220px; }
 	.apertura { padding-block: 36px 40px; }
+}
+/* En un móvil, el certificado se queda a la vista mientras se recorren los pasos */
+@media (max-width: 600px) and (min-height: 640px) {
+	.recorrido figure { position: sticky; top: 0; z-index: 2; margin-inline: calc(-1 * var(--lado)); }
+	.recorrido :is(input, a) { scroll-margin-top: calc(71vw + 70px); }
 }
 @media (max-width: 720px) {
 	.cabecera { flex-wrap: wrap; gap: 0 16px; }

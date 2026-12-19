@@ -148,12 +148,12 @@ test('el historial cuenta lo ocurrido y olvida a quien borra su cuenta', async (
 
 test('elige el idioma del navegador y recuerda el que se pida', async () => {
   const { agent } = new Person();
-  assert.match((await agent.get('/').set('Accept-Language', 'es-ES')).text, /Comprueba un certificado/);
+  assert.match((await agent.get('/').set('Accept-Language', 'es-ES')).text, /que cualquiera puede comprobar/);
   const english = await agent.get('/').set('Accept-Language', 'en-GB,es;q=0.5');
-  assert.match(english.text, /<html lang="en">[\s\S]*Verify a certificate/);
+  assert.match(english.text, /<html lang="en">[\s\S]*anyone can verify/);
   const changed = await agent.get('/verify/abc?x=1&lang=es').expect(307);
   assert.match(changed.headers.location, /^(?:http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)?\/verify\/abc\?x=1$/);
-  assert.match((await agent.get('/').set('Accept-Language', 'en')).text, /Comprueba un certificado/);
+  assert.match((await agent.get('/').set('Accept-Language', 'en')).text, /que cualquiera puede comprobar/);
   const { headers } = await visit('//example.com/?lang=en');
   assert.doesNotMatch(headers.location || '', /^(?:https?:)?\/\/example/); // no redirige a otro sitio
   const broken = await visit('/nada').set('Accept-Language', 'en').expect(404);
@@ -213,6 +213,6 @@ test('la guía nombra los botones como la interfaz y se lee en los dos idiomas',
   for (const html of [spanish, translated]) assert.doesNotMatch(/<main[\s\S]*<\/main>/.exec(html)![0], /\[\[|>undefined</);
   const home = (await visit('/').expect(200)).text;
   const anchors = [...home.matchAll(/href="\/guide#(\w+)"/g)].map(([, id]) => id);
-  assert.equal(anchors.length, 4);
+  assert.equal(anchors.length, 5);
   for (const id of anchors) assert.ok(spanish.includes(`id="${id}"`), id);
 });
