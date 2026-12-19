@@ -1,0 +1,122 @@
+import Form from 'next/form';
+import Link from 'next/link';
+import { requireCourse } from '@/access';
+import { ActionForm } from '@/components/ActionForm';
+import { Hidden, IssuedCertificate } from '@/components/Certificate';
+import { NotebookBar } from '@/components/NotebookBar';
+import { Table } from '@/components/Table';
+import { Tasks } from '@/components/Tasks';
+import { getTexts } from '@/i18n/server';
+import { Certificate, Invitation } from '@/models';
+import { classOf } from '@/services/roster';
+import { revokeCertificate, saveProgress } from '../../actions';
+
+export async function generateMetadata({ params }: PageProps<'/professor/courses/[id]'>) {
+  return { title: (await requireCourse((await params).id)).course.name };
+}
+
+/** El cuaderno del profesor: progreso y certificados de toda la clase. */
+export default async function Course({ params }: PageProps<'/professor/courses/[id]'>) {
+  const { course } = await requireCourse((await params).id);
+  const { t, plural } = await getTexts();
+  const [students, active, waiting] = await Promise.all([
+    classOf(course._id),
+    Certificate.find({ courseId: course._id, active: true }).lean(),
+    Invitation.countDocuments({ courseId: course._id }),
+  ]);
+  const rows = students.map((row) => {
+    const certificate = active.find(({ studentId }) => studentId === row.student._id);
+    return {
+      ...row,
+      issued: certificate?.status === 'issued' ? certificate : null,
+      pending: certificate?.status === 'pending',
+      finished: row.completedTasks >= course.tasks,
+    };
+  });
+  const ready = rows.filter(({ finished, issued }) => finished && !issued).length;
+  const editable = rows.some(({ issued, pending }) => !issued && !pending);
+  const base = `/professor/courses/${course._id}`;
+  return (
+    <div className="pagina">
+      <p className="volver"><Link href="/professor">{t('Todos los cursos')}</Link></p>
+      <div className="titular">
+        <div>
+          <h1>{course.name}</h1>
+          <p className="entrada">{course.description} <a href={course.website} target="_blank" rel="noopener noreferrer">{t('Página del curso')}</a></p>
+        </div>
+        <nav className="acciones" aria-label={t('Opciones del curso')}>
+          <Link className="boton segundo" href={`${base}/import`}>{t('Importar alumnos')}</Link>
+          <Link className="boton segundo" href={`${base}/activity`}>{t('Historial')}</Link>
+          <Link className="boton segundo" href={`${base}/edit`}>{t('Editar curso')}</Link>
+        </nav>
+      </div>
+
+      {waiting > 0 && (
+        <p className="nota">
+          {plural(waiting, 'alumno importado aún no ha entrado', 'alumnos importados aún no han entrado')}. <Link href={`${base}/import`}>{t('Ver lista')}</Link>
+        </p>
+      )}
+
+      {rows.length > 0 ? (
+        // Con otros datos guardados se parte de cero: ningún cambio queda a medias.
+        <div key={rows.map(({ id, completedTasks }) => `${id}:${completedTasks}`).join()}>
+          <ActionForm id="progreso" action={saveProgress}><Hidden values={{ courseId: String(course._id) }} /></ActionForm>
+          <Form id="emitir" action={`${base}/issue`}>{null}</Form>
+          <section className="panel clase">
+            <NotebookBar unsaved={t('Hay cambios sin guardar.')} save={editable ? t('Guardar progreso') : undefined}
+              review={ready ? t('Revisar y emitir') : undefined}>
+              <b>{plural(rows.length, 'alumno', 'alumnos')}</b>{' '}
+              {t('{ready} por emitir, {issued} con certificado', { ready, issued: rows.filter(({ issued }) => issued).length })}
+            </NotebookBar>
+            <Table head={[t('Alumno'), t('Tareas completadas'), t('Certificado')]}>
+              {rows.map(({ id, student, completedTasks, issued, pending, finished }) => (
+                <tr key={id}>
+                  <th scope="row">{student.displayName}<span>{student.email}</span></th>
+                  <td>
+                    {issued || pending
+                      ? <Tasks done={completedTasks} total={course.tasks} />
+                      : <Progress id={id} name={student.displayName ?? ''} done={completedTasks} total={course.tasks} />}
+                  </td>
+                  <td>
+                    {issued ? (
+                      <IssuedCertificate certificate={issued} revoke={revokeCertificate} hidden={{ courseId: String(course._id) }} />
+                    ) : finished ? (
+                      <label className="marcar">
+                        <input type="checkbox" form="emitir" name="student" value={student._id} defaultChecked /> {pending ? t('Falta registrarlo') : t('Listo para emitir')}
+                      </label>
+                    ) : <span className="nota">{t('En curso')}</span>}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </section>
+        </div>
+      ) : <div className="panel"><p>{t('Todavía no hay alumnos matriculados. Aparecerán aquí cuando se apunten.')}</p></div>}
+    </div>
+  );
+}
+
+/** Una casilla por tarea o, si son muchas, un número. */
+async function Progress({ id, name, done, total }: { id: string; name: string; done: number; total: number }) {
+  const { t } = await getTexts();
+  const label = t('Tareas completadas por {name}', { name });
+  return (
+    <>
+      <input type="hidden" form="progreso" name={`was_${id}`} value={done} />
+      {total <= 12 ? (
+        <fieldset className="celdas">
+          <legend>{label}</legend>
+          {Array.from({ length: total + 1 }, (_, value) => (
+            <label key={value}>
+              <input type="radio" form="progreso" name={`done_${id}`} value={value} defaultChecked={value === done} /><span>{value}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <label className="contador">
+          <input type="number" form="progreso" name={`done_${id}`} min="0" max={total} defaultValue={done} required aria-label={label} /> {t('de {total}', { total })}
+        </label>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,112 @@
+// Demostración autónoma: MongoDB en memoria, cuentas ficticias y registro local.
+import { spawn } from 'node:child_process';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { Activity, Approver, Course, Enrollment, Program, School, Staff, Student } from '../src/models/index.ts';
+import type { Activity as ActivityDoc } from '../src/types.ts';
+import { createCertificateService } from '../src/services/certificates.ts';
+import { createLocalLedger } from '../src/services/localLedger.ts';
+
+const record = (entries: Partial<ActivityDoc>[]) => Activity.create(entries, { ordered: true });
+
+async function seed() {
+  // Escuelas y grados reales; todas las personas son ficticias.
+  const [informatics, telecom] = await School.create([
+    { code: 'ETSIINF', name: 'E.T.S. de Ingenieros Informáticos', degrees: [{ name: 'Grado en Ingeniería Informática' }, { name: 'Grado en Ciencia de Datos e Inteligencia Artificial' }] },
+    { code: 'ETSIT', name: 'E.T.S. de Ingenieros de Telecomunicación', degrees: [{ name: 'Grado en Ingeniería Biomédica' }, { name: 'Grado en Ingeniería y Sistemas de Datos' }] },
+  ]);
+  const addedBy = 'Elena Vega';
+  await Staff.create([
+    { schoolId: informatics._id, email: 'elena.vega@example.com', name: 'Elena Vega', manager: true, userId: 'demo-responsable' },
+    { schoolId: informatics._id, email: 'carmen.ruiz@example.com', name: 'Carmen Ruiz', userId: 'demo-profesora', addedBy },
+    { schoolId: informatics._id, email: 'raul.ortega@example.com', name: 'Raúl Ortega', addedBy },
+    { schoolId: telecom._id, email: 'javier.soto@example.com', name: 'Javier Soto', userId: 'demo-profesor' },
+  ]);
+  await Approver.create({ email: 'isabel.montes@example.com', name: 'Isabel Montes', userId: 'demo-rectorado' });
+  const [computing, data] = informatics.degrees;
+  const carmen = { schoolId: informatics._id, professorId: 'demo-profesora', professorName: 'Carmen Ruiz' };
+  const javier = { schoolId: telecom._id, professorId: 'demo-profesor', professorName: 'Javier Soto' };
+  const [security, networks, charts] = await Course.create([
+    { ...carmen, degreeIds: [computing._id], name: 'Seguridad en sistemas y redes', description: 'Fundamentos para proteger redes y sistemas informáticos.', website: 'https://example.com/seguridad', tasks: 5 },
+    { ...carmen, degreeIds: [computing._id, data._id], name: 'Introducción a blockchain', description: 'Redes permisionadas y contratos inteligentes.', website: 'https://example.com/blockchain', tasks: 3 },
+    { ...carmen, degreeIds: [data._id], name: 'Visualización de datos', description: 'Gráficos claros para explicar resultados.', website: 'https://example.com/visualizacion', tasks: 4 },
+    { ...javier, degreeIds: telecom.degrees.map(({ _id }) => _id), name: 'Señales biomédicas', description: 'Adquisición y análisis de señales del cuerpo humano.', website: 'https://example.com/senales', tasks: 4 },
+  ], { ordered: true });
+  const people = [
+    ['demo-ana', 'ana.garcia', 'Ana García López'],
+    ['demo-luis', 'luis.martin', 'Luis Martín Peña'],
+    ['demo-sara', 'sara.vidal', 'Sara Vidal Ochoa'],
+    ['demo-pablo', 'pablo.nieto', 'Pablo Nieto Sáez'],
+    ['demo-ines', 'ines.robles', 'Inés Robles Arce'],
+    ['demo-hugo', 'hugo.campos', 'Hugo Campos Gil'],
+    ['demo-marta', 'marta.leon', 'Marta León Duarte'],
+  ];
+  const students = await Student.create(people.map(([_id, username, displayName]) => ({
+    _id, username, displayName, email: `${username}@example.com`, degreeId: computing._id,
+  })));
+  const ana = students[0];
+  const progress = [4, 5, 5, 2, 3, 0, 4];
+  await Enrollment.create(students.map(({ _id }, index) => ({
+    studentId: _id, courseId: security._id, completedTasks: progress[index],
+  })));
+  const program = await Program.create({
+    schoolId: informatics._id, name: 'Blockchain y datos', description: 'Registrar información de forma fiable y saber explicarla.',
+    degreeId: computing._id, required: [networks._id, charts._id], optional: [], optionalCount: 0,
+  });
+  // Elena ya puede proponer el certificado del programa de Ana; a Marta le falta un curso.
+  const professorName = 'Carmen Ruiz';
+  const marta = students[6];
+  const service = createCertificateService({
+    ledger: createLocalLedger(), issuerName: 'Universidad Politécnica de Madrid', credentials: { revoke: async () => {} },
+  });
+  await record([
+    { courseId: networks._id, action: 'created', professorName },
+    { courseId: charts._id, action: 'created', professorName },
+    { courseId: program._id, action: 'programCreated', professorName: addedBy },
+  ]);
+  for (const [student, course] of [[ana, networks], [ana, charts], [marta, networks]] as const) {
+    const key = { studentId: student._id, courseId: course._id };
+    const enrollment = await Enrollment.create({ ...key, completedTasks: course.tasks });
+    const certificate = await service.issue({ student, course: { ...course.toObject(), school: informatics }, enrollment });
+    await record([
+      { ...key, action: 'enrolled' },
+      { ...key, action: 'progress', professorName, from: 0, to: course.tasks },
+      { ...key, action: 'issued', professorName, certificateId: certificate?._id },
+    ]);
+  }
+  await record([
+    { courseId: security._id, action: 'created', professorName },
+    ...students.map(({ _id }) => ({ courseId: security._id, action: 'enrolled' as const, studentId: _id })),
+  ]);
+}
+
+async function main() {
+  console.log('Preparando la demo (la primera vez descarga MongoDB)...');
+  const port = process.env.PORT || '3001';
+  const mongo = await MongoMemoryServer.create();
+  const uri = mongo.getUri('demo');
+  await mongoose.connect(uri);
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+  await seed();
+  await mongoose.disconnect();
+
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start'], {
+    stdio: 'inherit',
+    // Next también lee .env, pero lo que se indica aquí manda: la demo no usa nada de la instalación real.
+    env: {
+      ...process.env, PORT: port, PUBLIC_URL: process.env.PUBLIC_URL || `http://localhost:${port}`,
+      MONGODB_URI: uri, AUTH_MODE: 'demo', LEDGER_MODE: 'local', ISSUER_NAME: '', ISSUER_LEGAL_ID: '', CREDENTIAL_KEY_FILE: '',
+    },
+  });
+  console.log('Los datos de la demo se pierden al cerrarla (Ctrl+C).');
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.kill(signal));
+  server.once('exit', async (code) => {
+    await mongo.stop();
+    process.exit(code ?? 0);
+  });
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

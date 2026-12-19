@@ -1,0 +1,10 @@
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  poweredByHeader: false,
+  // Se cargan desde node_modules: leen archivos propios o usan gRPC.
+  serverExternalPackages: ['mongoose', 'pdfkit', 'qrcode', '@grpc/grpc-js', '@hyperledger/fabric-gateway'],
+  outputFileTracingIncludes: { '/certificates/[id]/*': ['./assets/**', './public/brand/**'] },
+};
+
+export default config;

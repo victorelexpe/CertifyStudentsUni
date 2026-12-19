@@ -31,7 +31,7 @@ La demo usa cuentas ficticias y un registro local en lugar de la blockchain, y p
 
 ```mermaid
 flowchart LR
-  U[Alumnado y profesorado] --> A[Aplicación<br>Node.js y Express]
+  U[Alumnado y profesorado] --> A[Aplicación<br>Next.js y TypeScript]
   V[Cualquier persona<br>con el QR] --> A
   A -->|inicio de sesión OAuth2| K[FIWARE Keyrock]
   A -->|cursos y certificados| M[(MongoDB)]
@@ -70,7 +70,6 @@ flowchart LR
   F --> V[Certificado válido]
 ```
 
-
 - **Doble firma.** Escuela y rectorado son organizaciones distintas en Fabric y cada una firma con su clave. El contrato impide que una misma organización proponga y apruebe, y la plataforma impide que lo haga una misma persona. Sin la segunda firma, la comprobación pública nunca da el certificado por bueno.
 - **El rectorado firma lo que ve**: solo puede aprobar si los datos conservan la huella propuesta y todos los cursos siguen en vigor. Si rechaza, indica el motivo y la escuela puede proponer otro.
 - **Solo cuentan los cursos con certificado en vigor**, y antes de proponer se comprueba cada uno contra el registro.
@@ -88,7 +87,7 @@ Es un reconocimiento propio, no un certificado académico oficial: no lleva nota
 
 ### El sol de la huella
 
-El escudo de la UPM lleva un sol, y una huella SHA-256 tiene 64 cifras hexadecimales. Cada certificado tiene su propio sol de 64 rayos, cuya longitud marca cada cifra. El mismo sol aparece en el PDF y en la página de verificación; si cambia un solo dato, cambia el dibujo. Es una ayuda visual: la comprobación real compara las huellas completas. El código está en [`public/sol.js`](public/sol.js).
+El escudo de la UPM lleva un sol, y una huella SHA-256 tiene 64 cifras hexadecimales. Cada certificado tiene su propio sol de 64 rayos, cuya longitud marca cada cifra. El mismo sol aparece en el PDF y en la página de verificación; si cambia un solo dato, cambia el dibujo. Es una ayuda visual: la comprobación real compara las huellas completas. El código está en [`src/sol.ts`](src/sol.ts).
 
 ### Credenciales digitales
 
@@ -105,7 +104,7 @@ Acepta CSV de Moodle o Excel, con coma, punto y coma o tabulador, y hasta 500 al
 
 Cada curso guarda quién hizo qué y cuándo. No copia los datos del alumno, así que borrar la cuenta también los borra de ahí. El historial está en MongoDB; la prueba de que un certificado se emitió o revocó es la de Fabric.
 
-La web, los avisos y el PDF están en español e inglés. Se elige el idioma del navegador y se puede cambiar en la cabecera. Las traducciones están en [`src/i18n/en.js`](src/i18n/en.js), y un test avisa si falta alguna.
+La web, los avisos y el PDF están en español e inglés. Se elige el idioma del navegador y se puede cambiar en la cabecera. Las traducciones están en [`src/i18n/en.ts`](src/i18n/en.ts), y un test avisa si falta alguna.
 
 ### Decisiones de diseño
 
@@ -113,6 +112,7 @@ La web, los avisos y el PDF están en español e inglés. Se elige el idioma del
 - **El contrato no permite modificar ni borrar.** Solo emitir, proponer, aprobar, rechazar, consultar y revocar, y únicamente revoca la organización que emitió.
 - **Fabric manda.** Si MongoDB y Fabric no coinciden, el certificado se muestra como no fiable.
 - **Fallos recuperables.** Si Fabric no responde al emitir, el certificado queda pendiente y el profesor puede reintentarlo sin crear duplicados.
+- **La web funciona sin JavaScript.** Las páginas se generan en el servidor y los formularios se envían igual; con JavaScript no hace falta recargar y los errores conservan lo escrito.
 - **Corrección de errores.** Un certificado con el nombre mal escrito se revoca, el alumno corrige su nombre y el profesor emite otro.
 
 ## Instalación completa
@@ -121,15 +121,18 @@ Requisitos: Node.js 22.22.2 o posterior, Docker, `git`, `curl` y `jq`.
 
 ```bash
 npm ci
-cp .env.example .env         # rellena SESSION_SECRET y las contraseñas KEYROCK_*
+cp .env.example .env         # rellena las contraseñas KEYROCK_*
 docker compose up -d         # MongoDB y Keyrock
 npm run keyrock:setup        # crea la aplicación, los roles y tres cuentas de prueba
                              # copia en .env las dos líneas que muestra
 npm run fabric:up            # red Fabric de pruebas y contrato
 npm run escuela -- ETSIINF "E.T.S. de Ingenieros Informáticos" "Profesora de prueba" profesora@example.com
 npm run rectorado -- "Rectorado de prueba" rectorado@example.com
+npm run build
 npm start
 ```
+
+Para desarrollar, `npm run dev` aplica los cambios al guardar.
 
 Keyrock tarda unos segundos en arrancar la primera vez. Las cuentas son `profesora@example.com`, `rectorado@example.com` y `alumno@example.com`, con la contraseña de `KEYROCK_TEST_PASSWORD`.
 
@@ -142,18 +145,21 @@ Si cambia la versión de `chaincode/package.json`, `npm run fabric:up` actualiza
 ## Tests
 
 ```bash
-npm test                     # aplicación
+npm test                     # compila la aplicación y la prueba
 npm --prefix chaincode ci
 npm run test:chaincode       # contrato
 npm run test:fabric          # contra la red real; requiere fabric:up
 npm run lint
+npm run typecheck
 ```
 
 ## Estructura
 
 | Ruta | Contenido |
 |---|---|
-| `src/routes` | Páginas públicas, de alumnado, de profesorado, de escuela, de rectorado y acceso |
+| `src/app` | Páginas públicas, de alumnado, de profesorado, de escuela, de rectorado y acceso, con sus acciones |
+| `src/components` | Piezas comunes de la interfaz |
+| `src/access.ts` | Permisos: los comprueba cada página y cada acción |
 | `src/services` | Certificados, credenciales digitales, listas de alumnos, PDF, Keyrock y registro (Fabric o local) |
 | `src/i18n` | Idiomas |
 | `src/models` | Modelos de MongoDB |

@@ -1,0 +1,149 @@
+'use server';
+
+import { requireCourse, requireProfessor } from '@/access';
+import { attempt, field, fields, flash, issueSelected, onLedger, record, type ActionState } from '@/actions';
+import { container } from '@/container';
+import { AppError } from '@/errors';
+import { Certificate, Course, Enrollment, Invitation } from '@/models';
+import { classOf, importRoster, previewRoster } from '@/services/roster';
+import type { School } from '@/types';
+import { taskCount, text, website } from '@/validation';
+import { RosterPreview, RosterSource } from './RosterForm';
+
+const courseDetails = (form: FormData) => ({
+  name: text(form.get('name'), 'Nombre', 120),
+  description: text(form.get('description'), 'Descripción', 300),
+  website: website(form.get('website')),
+});
+
+/** Carreras marcadas en el formulario; solo valen las de la escuela del curso. */
+function chosenDegrees(form: FormData, school?: School) {
+  const chosen = new Set(fields(form, 'degree'));
+  const valid = (school?.degrees ?? []).filter(({ _id }) => chosen.has(String(_id)));
+  if (valid.length !== chosen.size) throw new AppError(400, 'Alguna carrera no es de esta escuela.');
+  return valid.map(({ _id }) => _id);
+}
+
+const courseOf = (form: FormData) => requireCourse(field(form, 'courseId'));
+
+export async function createCourse(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { user, memberships } = await requireProfessor();
+    const asked = field(form, 'school');
+    const membership = memberships.find(({ school }) => String(school._id) === asked);
+    if (!membership) throw new AppError(403, 'No perteneces a esa escuela.');
+    const course = await Course.create({
+      ...courseDetails(form),
+      tasks: taskCount(form.get('tasks')),
+      schoolId: membership.school._id,
+      degreeIds: chosenDegrees(form, membership.school),
+      professorId: user.id,
+      professorName: membership.name,
+    });
+    await record(course._id, membership.name, [{ action: 'created' }]);
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+export async function editCourse(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName } = await courseOf(form);
+    const changes = { ...courseDetails(form), degreeIds: chosenDegrees(form, course.school) };
+    const tasks = form.has('tasks') ? taskCount(form.get('tasks')) : course.tasks;
+    if (tasks !== course.tasks) {
+      const top = await Enrollment.findOne({ courseId: course._id }).sort('-completedTasks').lean();
+      if (top && top.completedTasks >= course.tasks) {
+        throw new AppError(409, 'No se puede cambiar el número de tareas: ya hay alumnos que han terminado.');
+      }
+      if (top && top.completedTasks >= tasks) {
+        throw new AppError(409, 'Debe haber más de {count} tareas: es lo que lleva ya un alumno.', { count: top.completedTasks });
+      }
+    }
+    await Course.updateOne({ _id: course._id }, { ...changes, tasks });
+    await record(course._id, staffName, [{ action: 'edited' }]);
+    await flash('Curso actualizado. Los certificados ya emitidos no cambian.');
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+/** Guarda de una vez el progreso de toda la clase. Sirve también para corregir errores. */
+export async function saveProgress(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName } = await courseOf(form);
+    const [enrollments, locked] = await Promise.all([
+      Enrollment.find({ courseId: course._id }).lean(),
+      Certificate.distinct('studentId', { courseId: course._id, active: true }),
+    ]);
+    const changes = enrollments.flatMap(({ _id, studentId }) => {
+      if (!form.has(`done_${_id}`)) return [];
+      const [to, from] = [Number(field(form, `done_${_id}`)), Number(field(form, `was_${_id}`))];
+      if (!Number.isInteger(to) || to < 0 || to > course.tasks) {
+        throw new AppError(400, 'Las tareas completadas deben estar entre 0 y {max}.', { max: course.tasks });
+      }
+      return to === from || locked.includes(studentId) ? [] : [{ _id, studentId, from, to }];
+    });
+    // Si otra pestaña lo cambió mientras tanto, no se sobrescribe.
+    const results = await Promise.all(changes.map(({ _id, from, to }) => (
+      Enrollment.updateOne({ _id, completedTasks: from }, { completedTasks: to }))));
+    const done = changes.filter((_change, index) => results[index].matchedCount);
+    await record(course._id, staffName, done.map(({ studentId, from, to }) => ({ action: 'progress', studentId, from, to })));
+    const skipped = changes.length - done.length;
+    if (skipped) {
+      await flash('Alumnos que habían cambiado en otra ventana y no se han tocado: {count}. Revisa los datos.', { count: skipped }, 'error');
+    } else {
+      await flash(done.length ? 'Progreso guardado.' : 'No había cambios que guardar.');
+    }
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+/** Emite los certificados que el profesor ha revisado y marcado. */
+export async function issueCertificates(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName } = await courseOf(form);
+    const selected = fields(form, 'student');
+    if (!selected.length) throw new AppError(400, 'Marca al menos un alumno.');
+    const chosen = new Map((await classOf(course._id)).filter(({ student }) => selected.includes(student._id))
+      .map((item) => [item.student._id, item]));
+    const entries = await issueSelected(form, [...chosen.values()].map(({ student }) => student), (student) => (
+      container().certificates.issue({ student, course, enrollment: chosen.get(student._id)! })));
+    await record(course._id, staffName, entries);
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+export async function revokeCertificate(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName } = await courseOf(form);
+    const reason = text(form.get('reason'), 'Motivo', 200);
+    const certificate = await Certificate.findOne({ _id: field(form, 'certificateId'), courseId: course._id }).lean();
+    if (!certificate) throw new AppError(404, 'El certificado no existe.');
+    await onLedger(() => container().certificates.revoke(certificate, reason));
+    await record(course._id, staffName, [{ action: 'revoked', studentId: certificate.studentId, certificateId: certificate._id }]);
+    await flash('Certificado de {name} revocado.', { name: certificate.studentName });
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+/** Importa una lista. Primero muestra qué pasará con cada fila y solo cambia algo al confirmarlo. */
+export async function importStudents(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course, staffName } = await courseOf(form);
+    const csv = field(form, 'csv');
+    if (form.get('step') === 'edit') return { view: <RosterSource csv={csv} /> };
+    if (form.get('step') !== 'confirm') return { view: <RosterPreview csv={csv} rows={await previewRoster(course, csv)} /> };
+    const { enrolled, invited } = await importRoster(course, csv, staffName);
+    await flash('Matriculados: {enrolled}. Pendientes de entrar por primera vez: {invited}.', { enrolled, invited });
+    return `/professor/courses/${course._id}`;
+  });
+}
+
+export async function removeInvitation(_: ActionState, form: FormData) {
+  return attempt(async () => {
+    const { course } = await courseOf(form);
+    const id = field(form, 'invitationId');
+    if (/^[0-9a-f]{24}$/.test(id)) await Invitation.deleteOne({ _id: id, courseId: course._id });
+    await flash('Alumno quitado de la lista.');
+    return `/professor/courses/${course._id}/import`;
+  });
+}

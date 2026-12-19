@@ -1,50 +1,53 @@
 {
   "name": "certifystudents",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Emisión y verificación de certificados de cursos universitarios con Hyperledger Fabric.",
   "author": "Victor Elexpe (https://elexpe.dev)",
-  "main": "src/server.js",
   "engines": {
     "node": ">=22.22.2"
   },
   "scripts": {
-    "demo": "node scripts/demo.js",
-    "start": "node --env-file=.env src/server.js",
-    "dev": "node --watch --env-file=.env src/server.js",
+    "demo": "next build && node scripts/demo.ts",
+    "dev": "node --env-file=.env node_modules/next/dist/bin/next dev",
+    "build": "next build",
+    "start": "node --env-file=.env node_modules/next/dist/bin/next start",
     "lint": "eslint .",
-    "test": "node --test test/*.test.js",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "next build && node --test test/*.test.ts",
     "test:chaincode": "npm --prefix chaincode test",
-    "escuela": "node --env-file=.env scripts/escuela.js",
-    "rectorado": "node --env-file=.env scripts/rectorado.js",
-    "keyrock:setup": "node --env-file=.env scripts/setup-keyrock.js",
+    "test:fabric": "node --test test/fabric.integration.ts",
+    "escuela": "node --env-file=.env scripts/escuela.ts",
+    "rectorado": "node --env-file=.env scripts/rectorado.ts",
+    "keyrock:setup": "node --env-file=.env scripts/setup-keyrock.ts",
     "fabric:up": "bash scripts/fabric-up.sh",
     "fabric:down": "bash scripts/fabric-down.sh",
-    "test:fabric": "node --test test/fabric.integration.js",
     "fabric:stop": "bash scripts/fabric-stop.sh"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
     "@hyperledger/fabric-gateway": "^1.13.0",
-    "connect-mongo": "^6.0.0",
-    "express": "^5.3.0",
-    "express-handlebars": "8.0.6",
-    "express-rate-limit": "^8.7.6",
-    "express-session": "^1.19.0",
-    "helmet": "^9.0.0",
     "mongoose": "^9.13.6",
-    "morgan": "^1.12.1",
+    "next": "^16.5.3",
     "pdfkit": "^0.21.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "@types/pdfkit": "^0.17.7",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/supertest": "^7.2.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "jsdom": "^31.3.0",
     "mongodb-memory-server": "^12.1.0",
-    "supertest": "^7.3.2"
+    "supertest": "^7.3.2",
+    "typescript": "~6.0"
   },
-  "overrides": {
-    "glob": "^15.0.8"
-  }
+  "type": "module"
 }

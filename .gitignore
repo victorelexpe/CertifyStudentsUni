@@ -122,3 +122,6 @@ dist
 
 # Clave con la que se firman las credenciales digitales
 .keys/
+
+# Next.js
+next-env.d.ts

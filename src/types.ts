@@ -1,0 +1,59 @@
+import type { Types } from 'mongoose';
+
+type Id = Types.ObjectId;
+export type Role = 'student' | 'professor';
+export interface User { id: string; username: string; email: string; role: Role }
+
+export interface Degree { _id: Id; name: string }
+export interface School { _id: Id; code: string; name: string; degrees: Degree[] }
+export interface Staff {
+  _id: Id; schoolId: Id; email: string; name: string; manager: boolean; userId?: string; addedBy?: string;
+}
+export interface Approver { _id: Id; email: string; name: string; userId?: string }
+export interface Student { _id: string; username: string; email: string; displayName?: string; degreeId?: Id }
+export interface Course {
+  _id: Id; name: string; description: string; website?: string; tasks: number;
+  schoolId?: Id; degreeIds: Id[]; professorId: string; professorName: string;
+}
+export interface Program {
+  _id: Id; schoolId: Id; name: string; description: string; degreeId?: Id | null;
+  required: Id[]; optional: Id[]; optionalCount: number;
+}
+export interface Enrollment { _id: Id; studentId: string; courseId: Id; completedTasks: number }
+export interface Invitation { _id: Id; courseId: Id; email: string; name: string }
+
+export interface Part { certificateId: string; courseName: string; hash: string }
+export type CertificateStatus = 'pending' | 'proposed' | 'issued' | 'rejected' | 'revoked';
+/** Lo que se ve en el documento. Antes de emitirlo, como vista previa, aún no hay huella ni fecha. */
+export interface Diploma {
+  studentName: string; courseName: string; courseDescription: string; professorName: string;
+  school?: string; parts?: { courseName: string }[]; issuedAt?: Date; hash?: string; status?: CertificateStatus;
+}
+export interface Certificate extends Diploma {
+  _id: string; studentId: string; courseId: Id; completedTasks: number; parts: Part[];
+  issuer: string; issuedAt: Date; salt: string; hash: string; ledgerTx?: string; status: CertificateStatus;
+  proposedBy?: string; approverName?: string; decidedAt?: Date; approvalTx?: string;
+  revokedAt?: Date; revocationReason?: string; active: boolean;
+}
+
+export type Action = 'created' | 'edited' | 'assigned' | 'imported' | 'enrolled' | 'left' | 'progress' | 'issued' | 'revoked'
+  | 'programCreated' | 'programEdited' | 'proposed' | 'approved' | 'rejected';
+export interface Activity {
+  _id: Id; courseId: Id; action: Action; professorName?: string; studentId?: string; certificateId?: string;
+  from?: number; to?: number; at: Date;
+}
+export type ActivityEntry = Omit<Activity, '_id' | 'courseId' | 'at' | 'professorName'>;
+
+export type LedgerStatus = 'PROPOSED' | 'ISSUED' | 'REJECTED' | 'REVOKED';
+export interface LedgerRecord { hash: string; status: LedgerStatus; approvedAt?: Date }
+/** Registro de huellas: Fabric o, en la demo, MongoDB. */
+export interface Ledger {
+  kind: 'fabric' | 'local';
+  issue(id: string, hash: string): Promise<{ txId: string }>;
+  propose(id: string, hash: string): Promise<{ txId: string }>;
+  approve(id: string, hash: string): Promise<{ txId: string }>;
+  reject(id: string): Promise<unknown>;
+  revoke(id: string): Promise<unknown>;
+  read(id: string): Promise<LedgerRecord | null>;
+  close(): Promise<void>;
+}
